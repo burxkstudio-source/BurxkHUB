@@ -70,7 +70,7 @@ export function BurxkAssistant({
 
   useEffect(() => {
     if (open) {
-      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       const timer = window.setTimeout(() => inputRef.current?.focus(), 140);
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') onOpenChange(false);
@@ -84,8 +84,9 @@ export function BurxkAssistant({
   }, [open, onOpenChange]);
 
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+    if (!open) return;
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [open, messages, loading]);
 
   const sendMessage = async (textOverride?: string) => {
     const content = (textOverride ?? input).trim();

@@ -39,10 +39,27 @@ export function AsteroidGameModal({
   const touchRef = useRef({ left: false, right: false, thrust: false, fire: false });
   const phaseRef = useRef<'ready' | 'playing' | 'over'>('ready');
   const restartTriggerRef = useRef<() => void>(() => {});
+  const onScoreReachedRef = useRef(onScoreReached);
+  onScoreReachedRef.current = onScoreReached;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+
+  // Lock page scroll while game modal is open so Space / Arrow keys / wheel cannot scroll the site
+  useEffect(() => {
+    if (!open) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -50,6 +67,16 @@ export function AsteroidGameModal({
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    keysRef.current = {};
+    touchRef.current = { left: false, right: false, thrust: false, fire: false };
+    phaseRef.current = 'ready';
+    setPhase('ready');
+    setScore(0);
+    setLives(3);
+    setWave(1);
+    setShieldActive(false);
+    setNewRecord(false);
 
     const W = 680;
     const H = 400;
@@ -132,6 +159,10 @@ export function AsteroidGameModal({
     };
 
     const startGame = () => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      keysRef.current = {};
       ship = { x: W / 2, y: H / 2, vx: 0, vy: 0, a: -Math.PI / 2, inv: 1.8, shield: 0 };
       bullets = [];
       asteroids = [];
@@ -145,22 +176,49 @@ export function AsteroidGameModal({
       setWave(1);
       setShieldActive(false);
       setNewRecord(false);
+      phaseRef.current = 'playing';
       setPhase('playing');
       spawnWave(1);
     };
     restartTriggerRef.current = startGame;
 
+    const isGameKey = (e: KeyboardEvent) =>
+      e.code === 'Space' ||
+      e.key === ' ' ||
+      e.key === 'ArrowUp' ||
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowLeft' ||
+      e.key === 'ArrowRight';
+
     const onKeyDown = (e: KeyboardEvent) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+      if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
       }
-      keysRef.current[e.key.toLowerCase()] = true;
+      if (isGameKey(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      const normKey = e.code === 'Space' ? ' ' : e.key.toLowerCase();
+      keysRef.current[normKey] = true;
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.key.toLowerCase()] = false;
+      if (isGameKey(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      const normKey = e.code === 'Space' ? ' ' : e.key.toLowerCase();
+      keysRef.current[normKey] = false;
     };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
+    const onWindowBlur = () => {
+      keysRef.current = {};
+      touchRef.current = { left: false, right: false, thrust: false, fire: false };
+    };
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    window.addEventListener('keyup', onKeyUp, { capture: true });
+    window.addEventListener('blur', onWindowBlur);
 
     const stars = Array.from({ length: 65 }, () => ({
       x: Math.random() * W,
@@ -275,7 +333,7 @@ export function AsteroidGameModal({
               const pts = a.r > 22 ? 20 : a.r > 14 ? 35 : 50;
               curScore += pts;
               setScore(curScore);
-              onScoreReached(curScore);
+              onScoreReachedRef.current(curScore);
               if (a.r > 16) {
                 asteroids.push(makeAsteroid(a.x, a.y, a.r * 0.56));
                 asteroids.push(makeAsteroid(a.x, a.y, a.r * 0.56));
@@ -440,16 +498,18 @@ export function AsteroidGameModal({
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('keydown', onKeyDown, { capture: true });
+      window.removeEventListener('keyup', onKeyUp, { capture: true });
+      window.removeEventListener('blur', onWindowBlur);
+      keysRef.current = {};
     };
-  }, [open, onScoreReached]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
     <div
-      className="animate-backdrop-fade fixed inset-0 z-[86] flex items-center justify-center bg-black/76 p-4 backdrop-blur-md"
+      className="animate-backdrop-fade fixed inset-0 z-[86] flex items-center justify-center overflow-hidden overscroll-contain bg-black/76 p-4 backdrop-blur-md"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
