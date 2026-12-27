@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -200,6 +200,12 @@ export function AdminPanel({
   const [usersError, setUsersError] = useState<string | null>(null);
 
   const isTr = lang === 'tr';
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isTrRef = useRef(isTr);
+  isTrRef.current = isTr;
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
 
   useEffect(() => {
     setSiteDraft(store.site);
@@ -208,6 +214,7 @@ export function AdminPanel({
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
     setCheckingAuth(true);
     setAuthError(null);
 
@@ -215,31 +222,45 @@ export function AdminPanel({
     document.body.style.overflow = 'hidden';
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
 
+    const curToken = tokenRef.current;
     fetch('/api/admin/status', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: curToken ? { Authorization: `Bearer ${curToken}` } : {},
     })
-      .then((r) => r.json())
-      .then((data: { setupRequired: boolean; authenticated: boolean; envOverride: boolean }) => {
+      .then(async (r) => {
+        const ct = r.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) throw new Error('Invalid status response');
+        return (await r.json()) as {
+          setupRequired: boolean;
+          authenticated: boolean;
+          envOverride: boolean;
+        };
+      })
+      .then((data) => {
+        if (!active) return;
         setSetupRequired(Boolean(data.setupRequired));
         setEnvOverride(Boolean(data.envOverride));
-        if (!data.authenticated && token) {
+        if (!data.authenticated && tokenRef.current) {
           setToken(null);
         }
       })
       .catch(() => {
-        setAuthError(isTr ? 'Sunucuya ulaşılamadı.' : 'Could not reach server.');
+        if (!active) return;
+        setAuthError(isTrRef.current ? 'Sunucuya ulaşılamadı.' : 'Could not reach server.');
       })
-      .finally(() => setCheckingAuth(false));
+      .finally(() => {
+        if (active) setCheckingAuth(false);
+      });
 
     return () => {
+      active = false;
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
     };
-  }, [open, token, onClose, isTr]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -631,6 +631,7 @@ export function registerArenaExpress<TStore extends ArenaPersistedSlice>(
     if (!validUser) {
       res.json({
         authenticated: false,
+        wsAvailable: true,
         players,
         onlineCount: players.length,
         recentMatches,
@@ -654,6 +655,7 @@ export function registerArenaExpress<TStore extends ArenaPersistedSlice>(
 
     res.json({
       authenticated: true,
+      wsAvailable: true,
       bxc: extractVaultBxcSafe(validUser.vault),
       players,
       onlineCount: players.length,

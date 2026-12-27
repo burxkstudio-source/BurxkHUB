@@ -659,6 +659,7 @@ export async function onRequest(
     if (!session) {
       return jsonResponse({
         authenticated: false,
+        wsAvailable: false,
         players,
         onlineCount: players.length,
         recentMatches,
@@ -739,6 +740,7 @@ export async function onRequest(
 
     return jsonResponse({
       authenticated: true,
+      wsAvailable: false,
       bxc: extractVaultBxcSafe(parseVaultObject(user.vault_json)),
       players,
       onlineCount: players.length,

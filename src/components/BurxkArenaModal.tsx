@@ -202,6 +202,7 @@ export function BurxkArenaModal({
   const [drawer, setDrawer] = useState<'none' | 'players' | 'graphics' | 'history'>('none');
   const [pointerLocked, setPointerLocked] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
+  const [wsAvailable, setWsAvailable] = useState<boolean | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [lastShotAt, setLastShotAt] = useState(0);
 
@@ -337,6 +338,7 @@ export function BurxkArenaModal({
       if (!res.ok) return;
       const data = await safeReadJson<{
         authenticated: boolean;
+        wsAvailable?: boolean;
         bxc?: number;
         players: ArenaPresenceView[];
         recentMatches: ArenaMatchHistoryItem[];
@@ -346,6 +348,7 @@ export function BurxkArenaModal({
         activeDuel: ArenaDuelView | null;
       }>(res);
       if (!data) return;
+      setWsAvailable(Boolean(data.wsAvailable));
       setPlayers(data.players ?? []);
       setRecentMatches(data.recentMatches ?? []);
       setProfile(data.profile ?? null);
@@ -364,7 +367,10 @@ export function BurxkArenaModal({
   }, [open, ingestDuelSnapshot]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setWsAvailable(null);
+      return;
+    }
     void fetchArenaState();
     const stateTimer = window.setInterval(() => {
       void fetchArenaState();
@@ -372,26 +378,27 @@ export function BurxkArenaModal({
     return () => window.clearInterval(stateTimer);
   }, [open, fetchArenaState]);
 
-  // WebSocket live transport (Node/Express) + smart REST heartbeat fallback (Cloudflare Pages)
+  // WebSocket live transport (Node/Express when wsAvailable=true) + smart REST heartbeat fallback (Cloudflare Pages)
   useEffect(() => {
-    if (!open || !authUser?.id) {
+    if (!open || !authUser?.id || wsAvailable === null) {
       setWsConnected(false);
       return;
     }
 
     let ws: WebSocket | null = null;
     let alive = true;
-    let wsDisabled = false;
+    let wsDisabled = wsAvailable !== true;
     let lastHttpSentAt = 0;
     let lastSentX = localPosRef.current.x;
     let lastSentZ = localPosRef.current.z;
     let lastSentWeapon: ArenaWeaponId = weaponIdRef.current;
 
-    try {
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const tokenQ = authTokenRef.current ? `?token=${encodeURIComponent(authTokenRef.current)}` : '';
-      ws = new WebSocket(`${proto}//${window.location.host}/ws/arena${tokenQ}`);
-      wsRef.current = ws;
+    if (wsAvailable === true) {
+      try {
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const tokenQ = authTokenRef.current ? `?token=${encodeURIComponent(authTokenRef.current)}` : '';
+        ws = new WebSocket(`${proto}//${window.location.host}/ws/arena${tokenQ}`);
+        wsRef.current = ws;
 
       ws.onopen = () => {
         if (!alive) return;
@@ -447,9 +454,12 @@ export function BurxkArenaModal({
           wsDisabled = true;
         }
       };
-    } catch {
+      } catch {
+        setWsConnected(false);
+        wsDisabled = true;
+      }
+    } else {
       setWsConnected(false);
-      wsDisabled = true;
     }
 
     let hbInFlight = false;
@@ -521,7 +531,7 @@ export function BurxkArenaModal({
       }
       wsRef.current = null;
     };
-  }, [open, authUser?.id, authHeaders, ingestDuelSnapshot, fetchArenaState]);
+  }, [open, authUser?.id, wsAvailable, authHeaders, ingestDuelSnapshot, fetchArenaState]);
 
   // AFK Reward Loop (server-authoritative 2 BXC every 5s inside AFK zone while tab is visible)
   useEffect(() => {
