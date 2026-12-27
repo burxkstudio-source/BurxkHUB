@@ -88,9 +88,9 @@ export function Navbar({
           : 'border-b border-transparent bg-[#05060a]/30 backdrop-blur-md'
       }`}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 lg:gap-4 px-3 sm:px-5 lg:px-6">
         {/* Left: BURXK Logo + clickable blinking green System Active radar trigger */}
-        <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
+        <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
           <a
             href="#top"
             className="group font-display text-lg font-bold tracking-[0.06em] text-white transition-colors hover:text-violet-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 rounded-md"
@@ -101,7 +101,7 @@ export function Navbar({
             type="button"
             onClick={onSystemScan}
             title={lang === 'tr' ? 'Radar taraması başlat' : 'Trigger radar scan'}
-            className="hidden sm:inline-flex items-center gap-1.5 border-l border-white/12 pl-3 font-mono text-[11px] font-medium text-emerald-300/90 transition-colors hover:text-emerald-200 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 rounded"
+            className="hidden xl:inline-flex items-center gap-1.5 border-l border-white/12 pl-2.5 font-mono text-[11px] font-medium text-emerald-300/90 transition-colors hover:text-emerald-200 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/70 rounded"
           >
             <span
               className="h-2 w-2 rounded-full bg-emerald-400 animate-status-blink"
@@ -112,14 +112,14 @@ export function Navbar({
         </div>
 
         {/* Center: Clean typography navigation links */}
-        <nav className="hidden md:flex items-center gap-7" aria-label="Primary">
+        <nav className="hidden lg:flex items-center gap-3 xl:gap-5 min-w-0" aria-label="Primary">
           {navItems.slice(0, 1).map((item) => {
             const isActive = activeSection === item.id;
             return (
               <a
                 key={item.id}
                 href={item.href}
-                className={`relative whitespace-nowrap shrink-0 py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 rounded ${
+                className={`relative whitespace-nowrap shrink-0 py-1 text-xs xl:text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 rounded ${
                   isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
@@ -135,14 +135,14 @@ export function Navbar({
           <button
             type="button"
             onClick={onOpenVault}
-            className="relative whitespace-nowrap shrink-0 py-1 text-sm font-semibold text-amber-300 transition-colors duration-200 hover:text-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 rounded"
+            className="relative whitespace-nowrap shrink-0 py-1 text-xs xl:text-[13px] font-semibold text-amber-300 transition-colors duration-200 hover:text-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 rounded"
           >
             {t.marketplace}
           </button>
           <button
             type="button"
             onClick={onOpenArena}
-            className="relative inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-semibold text-cyan-300 transition-colors duration-200 hover:text-cyan-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 rounded"
+            className="relative inline-flex items-center gap-1 whitespace-nowrap shrink-0 py-1 text-xs xl:text-[13px] font-semibold text-cyan-300 transition-colors duration-200 hover:text-cyan-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 rounded"
           >
             <Swords className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.arena}</span>
@@ -153,7 +153,7 @@ export function Navbar({
               <a
                 key={item.id}
                 href={item.href}
-                className={`relative whitespace-nowrap shrink-0 py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 rounded ${
+                className={`relative whitespace-nowrap shrink-0 py-1 text-xs xl:text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 rounded ${
                   isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
@@ -168,8 +168,8 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Right: BXC Vault, Command Palette, Achievements, TR/EN Toggle, Profile & Instagram */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: BXC Vault, Profile, Command Palette, Achievements, TR/EN Toggle & Instagram */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenVault}
@@ -183,13 +183,33 @@ export function Navbar({
 
           <button
             type="button"
+            onClick={onOpenProfile}
+            title={lang === 'tr' ? 'BURXK Profil & Hesap' : 'BURXK Profile & Account'}
+            aria-label={lang === 'tr' ? 'BURXK Profil & Hesap' : 'BURXK Profile & Account'}
+            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-all cursor-pointer shrink-0 ${
+              userLoggedIn
+                ? 'border-cyan-400/45 bg-cyan-500/18 text-cyan-200 hover:bg-cyan-500/28'
+                : 'border-white/15 bg-white/[0.06] text-slate-100 hover:border-white/30 hover:bg-white/[0.12] hover:text-white'
+            }`}
+          >
+            <User className="h-4 w-4" aria-hidden="true" />
+            {userVerified && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#05060a] bg-sky-400"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => onOpenPalette('commands')}
             title="Ctrl+K"
             aria-label={COPY[lang].palette.trigger}
-            className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[11px] text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white cursor-pointer"
+            className="hidden xl:inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[11px] text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white cursor-pointer"
           >
             <Command className="h-3.5 w-3.5 text-[var(--accent-c)]" aria-hidden="true" />
-            <span className="hidden lg:inline">Ctrl+K</span>
+            <span>Ctrl+K</span>
           </button>
 
           <button
@@ -197,7 +217,7 @@ export function Navbar({
             onClick={() => onOpenPalette('achievements')}
             title={COPY[lang].achievements.title}
             aria-label={COPY[lang].achievements.title}
-            className="hidden sm:inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[11px] text-amber-200 transition-colors hover:border-amber-400/40 hover:bg-amber-500/15 cursor-pointer tabular-nums"
+            className="hidden sm:inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 font-mono text-[11px] text-amber-200 transition-colors hover:border-amber-400/40 hover:bg-amber-500/15 cursor-pointer tabular-nums"
           >
             <Award className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
             <span>{unlockedCount}/{totalBadges}</span>
@@ -207,7 +227,7 @@ export function Navbar({
             type="button"
             onClick={onToggleLang}
             aria-label={lang === 'tr' ? 'Switch language to English' : 'Dili Türkçeye çevir'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 font-mono text-xs font-medium text-slate-200 transition-all duration-200 hover:border-violet-400/45 hover:bg-white/[0.08] hover:text-white active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70"
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-xs font-medium text-slate-200 transition-all duration-200 hover:border-violet-400/45 hover:bg-white/[0.08] hover:text-white active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70"
           >
             <Globe className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
             <span className={lang === 'tr' ? 'text-white font-semibold' : 'text-slate-500'}>
@@ -223,7 +243,9 @@ export function Navbar({
             href={SOCIAL_LINKS.instagram}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden lg:inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(124,58,237,0.28)] transition-all duration-200 hover:from-violet-500 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(124,58,237,0.42)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            title={t.instagram}
+            aria-label={t.instagram}
+            className="hidden 2xl:inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs font-semibold text-white shadow-[0_0_20px_rgba(124,58,237,0.28)] transition-all duration-200 hover:from-violet-500 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(124,58,237,0.42)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
           >
             <InstagramIcon className="h-3.5 w-3.5" />
             <span>{t.instagram}</span>
@@ -231,39 +253,19 @@ export function Navbar({
 
           <button
             type="button"
-            onClick={onOpenProfile}
-            title={lang === 'tr' ? 'BURXK Profil & Hesap' : 'BURXK Profile & Account'}
-            aria-label={lang === 'tr' ? 'BURXK Profil & Hesap' : 'BURXK Profile & Account'}
-            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-all cursor-pointer shrink-0 ${
-              userLoggedIn
-                ? 'border-cyan-400/45 bg-cyan-500/18 text-cyan-200 hover:bg-cyan-500/28'
-                : 'border-white/12 bg-white/[0.04] text-slate-200 hover:border-white/30 hover:bg-white/[0.09] hover:text-white'
-            }`}
-          >
-            <User className="h-4 w-4" aria-hidden="true" />
-            {userVerified && (
-              <span
-                aria-hidden="true"
-                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#05060a] bg-sky-400"
-              />
-            )}
-          </button>
-
-          <button
-            type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? t.menuClose : t.menuOpen}
             aria-expanded={mobileOpen}
-            className="inline-flex md:hidden h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-200 transition-colors hover:bg-white/[0.09] hover:text-white cursor-pointer"
+            className="inline-flex lg:hidden h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-slate-200 transition-colors hover:bg-white/[0.09] hover:text-white cursor-pointer"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Dropdown Navigation */}
+      {/* Mobile / Tablet Dropdown Navigation */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-white/[0.08] bg-[#070910]/95 backdrop-blur-xl animate-backdrop-fade">
+        <div className="lg:hidden border-t border-white/[0.08] bg-[#070910]/95 backdrop-blur-xl animate-backdrop-fade">
           <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-5 py-4" aria-label="Mobile">
             <div className="mb-2 flex items-center gap-2 font-mono text-[11px] text-emerald-300/90">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-status-blink" />
