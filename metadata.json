@@ -1,0 +1,6 @@
+{
+  "name": "BURXK",
+  "description": "BURXK — Bağımsız oyun geliştirme, ultra hafif Windows sistem özelleştirmeleri ve yapay zekâ çözümleri tek bir merkezde.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
