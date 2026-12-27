@@ -8,10 +8,13 @@ import { GoogleGenAI } from '@google/genai';
 import {
   CHANGELOG_ENTRIES,
   COPY,
+  DEFAULT_ROADMAP,
   PROJECTS,
   SOCIAL_LINKS,
   type ChangelogEntry,
   type ProjectItem,
+  type RoadmapItem,
+  type RoadmapStatus,
 } from './src/data/content.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -45,6 +48,7 @@ interface AdminAuthRecord {
 interface PersistedStore {
   projects: ProjectItem[];
   changelog: ChangelogEntry[];
+  roadmap: RoadmapItem[];
   assistant: AssistantConfig;
   site: SiteOverrides;
   updatedAt: string;
@@ -62,6 +66,7 @@ function buildDefaultStore(): PersistedStore {
   return {
     projects: structuredClone(PROJECTS),
     changelog: structuredClone(CHANGELOG_ENTRIES),
+    roadmap: structuredClone(DEFAULT_ROADMAP),
     assistant: {
       name: 'Burxk Asistan',
       greeting: {
@@ -117,6 +122,7 @@ function readStore(): PersistedStore {
     return {
       projects: Array.isArray(parsed.projects) ? parsed.projects : fallback.projects,
       changelog: Array.isArray(parsed.changelog) ? parsed.changelog : fallback.changelog,
+      roadmap: Array.isArray(parsed.roadmap) ? parsed.roadmap : fallback.roadmap,
       assistant:
         parsed.assistant && typeof parsed.assistant === 'object'
           ? {
@@ -218,6 +224,7 @@ function publicStorePayload(store: PersistedStore) {
   return {
     projects: store.projects,
     changelog: store.changelog,
+    roadmap: store.roadmap,
     assistant: store.assistant,
     site: store.site,
     updatedAt: store.updatedAt,
@@ -575,6 +582,33 @@ function validateChangelogInput(raw: unknown): ChangelogEntry | null {
   };
 }
 
+function validateRoadmapInput(raw: unknown): RoadmapItem | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const titleObj = obj.title as Record<string, unknown> | undefined;
+  const descObj = obj.description as Record<string, unknown> | undefined;
+  const tTr = clampString(titleObj?.tr, 100);
+  const dTr = clampString(descObj?.tr, 300);
+  if (!tTr || !dTr) return null;
+  const category =
+    obj.category === 'game' || obj.category === 'desktop' || obj.category === 'ai'
+      ? obj.category
+      : 'desktop';
+  const validStatuses: RoadmapStatus[] = ['planned', 'in-progress', 'soon', 'shipped'];
+  const status: RoadmapStatus = validStatuses.includes(obj.status as RoadmapStatus)
+    ? (obj.status as RoadmapStatus)
+    : 'planned';
+  const rawVotes = typeof obj.votes === 'number' && Number.isFinite(obj.votes) ? obj.votes : 0;
+  return {
+    id: clampString(obj.id, 64) || `rm-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    title: { tr: tTr, en: clampString(titleObj?.en, 100, tTr) },
+    description: { tr: dTr, en: clampString(descObj?.en, 300, dTr) },
+    category,
+    status,
+    votes: Math.max(0, Math.min(99999, Math.round(rawVotes))),
+  };
+}
+
 // Shared Gemini client (initialized lazily when called so server boots cleanly)
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -606,6 +640,10 @@ function buildAssistantSystemPrompt(store: PersistedStore, lang: 'tr' | 'en'): s
     .map((c) => `- ${c.version} — ${c.project}: ${c.description.tr}`)
     .join('\n');
 
+  const roadmapLines = store.roadmap
+    .map((r) => `- ${r.title.tr} (${r.status}, ${r.votes} oy): ${r.description.tr}`)
+    .join('\n');
+
   return [
     `Sen ${store.assistant.name}, BURXK bağımsız geliştirici ve oyun stüdyosu merkezinin yerleşik yapay zekâ asistanısın.`,
     `Arayüz dili tercihi: ${lang === 'en' ? 'English' : 'Türkçe'}. Kullanıcı hangi dilde yazarsa o dilde doğal, kısa ve yardımcı yanıt ver.`,
@@ -615,6 +653,8 @@ function buildAssistantSystemPrompt(store: PersistedStore, lang: 'tr' | 'en'): s
     projectLines,
     `Geliştirme Günlüğü:`,
     logLines,
+    `Yol Haritası:`,
+    roadmapLines,
     `Resmi bağlantılar: Instagram ${SOCIAL_LINKS.instagram} (${SOCIAL_LINKS.instagramHandle}), GitHub ${SOCIAL_LINKS.github}, itch.io ${SOCIAL_LINKS.itch}, BurakAI ${SOCIAL_LINKS.burakai}.`,
     `Stüdyo açıklaması: ${store.site.aboutDescription.tr}`,
     store.assistant.extraInstructions ? `Ek talimatlar: ${store.assistant.extraInstructions}` : '',
@@ -829,6 +869,73 @@ app.delete('/api/admin/changelog/:id', requireAdmin, (req, res) => {
   res.json(publicStorePayload(store));
 });
 
+// --- ROADMAP (PUBLIC VOTE + ADMIN CRUD) ---
+app.post('/api/roadmap/vote', (req, res) => {
+  const id = typeof req.body?.id === 'string' ? req.body.id.trim().slice(0, 64) : '';
+  const direction = req.body?.direction === 'down' ? 'down' : 'up';
+  if (!id) {
+    res.status(400).json({ error: 'Roadmap item id is required.' });
+    return;
+  }
+  const store = readStore();
+  const idx = store.roadmap.findIndex((item) => item.id === id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Roadmap item not found.' });
+    return;
+  }
+  const current = store.roadmap[idx];
+  const nextVotes = direction === 'down' ? Math.max(0, current.votes - 1) : Math.min(99999, current.votes + 1);
+  store.roadmap[idx] = { ...current, votes: nextVotes };
+  writeStore(store);
+  res.json(publicStorePayload(store));
+});
+
+app.post('/api/admin/roadmap', requireAdmin, (req, res) => {
+  const store = readStore();
+  const item = validateRoadmapInput(req.body);
+  if (!item) {
+    res.status(400).json({ error: 'Invalid roadmap payload.' });
+    return;
+  }
+  store.roadmap.unshift(item);
+  writeStore(store);
+  res.status(201).json(publicStorePayload(store));
+});
+
+app.put('/api/admin/roadmap/:id', requireAdmin, (req, res) => {
+  const store = readStore();
+  const idx = store.roadmap.findIndex((item) => item.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Roadmap item not found.' });
+    return;
+  }
+  const existing = store.roadmap[idx];
+  const merged = validateRoadmapInput({
+    ...existing,
+    ...(req.body && typeof req.body === 'object' ? req.body : {}),
+    id: existing.id,
+  });
+  if (!merged) {
+    res.status(400).json({ error: 'Invalid roadmap update.' });
+    return;
+  }
+  store.roadmap[idx] = merged;
+  writeStore(store);
+  res.json(publicStorePayload(store));
+});
+
+app.delete('/api/admin/roadmap/:id', requireAdmin, (req, res) => {
+  const store = readStore();
+  const next = store.roadmap.filter((item) => item.id !== req.params.id);
+  if (next.length === store.roadmap.length) {
+    res.status(404).json({ error: 'Roadmap item not found.' });
+    return;
+  }
+  store.roadmap = next;
+  writeStore(store);
+  res.json(publicStorePayload(store));
+});
+
 app.put('/api/admin/settings', requireAdmin, (req, res) => {
   const store = readStore();
   const { site, assistant } = req.body ?? {};
@@ -892,6 +999,12 @@ app.post('/api/admin/import', requireAdmin, (req, res) => {
       .map((c: unknown) => validateChangelogInput(c))
       .filter((c: ChangelogEntry | null): c is ChangelogEntry => c !== null);
     store.changelog = validated;
+  }
+  if (Array.isArray(payload.roadmap)) {
+    const validated = payload.roadmap
+      .map((r: unknown) => validateRoadmapInput(r))
+      .filter((r: RoadmapItem | null): r is RoadmapItem => r !== null);
+    store.roadmap = validated;
   }
   if (payload.site && typeof payload.site === 'object') {
     store.site = {

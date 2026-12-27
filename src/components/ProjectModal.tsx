@@ -5,6 +5,7 @@ import {
   Check,
   Gamepad2,
   Monitor,
+  QrCode,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -14,9 +15,10 @@ interface ProjectModalProps {
   project: ProjectItem | null;
   lang: Language;
   onClose: () => void;
+  onShare?: (project: ProjectItem) => void;
 }
 
-export function ProjectModal({ project, lang, onClose }: ProjectModalProps) {
+export function ProjectModal({ project, lang, onClose, onShare }: ProjectModalProps) {
   const [imageError, setImageError] = useState(false);
   const [selectedThemeId, setSelectedThemeId] = useState<string>('aurora');
   const t = COPY[lang].modal;
@@ -292,19 +294,31 @@ export function ProjectModal({ project, lang, onClose }: ProjectModalProps) {
 
         {/* Sticky Modal Footer */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-[#080a12]/95 px-6 py-4 backdrop-blur-xl">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-white/12 bg-white/[0.03] px-4 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white cursor-pointer"
-          >
-            {t.close}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-white/12 bg-white/[0.03] px-4 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white cursor-pointer"
+            >
+              {t.close}
+            </button>
+            {onShare && (
+              <button
+                type="button"
+                onClick={() => onShare(project)}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-white/30 hover:bg-white/[0.09] hover:text-white cursor-pointer"
+              >
+                <QrCode className="h-3.5 w-3.5 text-[var(--accent-c)]" aria-hidden="true" />
+                <span>{t.shareButton}</span>
+              </button>
+            )}
+          </div>
 
           <a
             href={project.primaryUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-5 text-xs font-semibold text-white shadow-[0_0_24px_rgba(124,58,237,0.3)] transition-all hover:from-violet-500 hover:to-blue-500 hover:shadow-[0_0_28px_rgba(124,58,237,0.45)]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[var(--accent-a)] to-[var(--accent-b)] px-5 text-xs font-semibold text-white shadow-[0_0_24px_rgba(var(--accent-a-rgb),0.3)] transition-all hover:brightness-110"
           >
             <span>{project.primaryCta[lang]}</span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

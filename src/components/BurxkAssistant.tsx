@@ -25,6 +25,9 @@ interface BurxkAssistantProps {
   config: AssistantConfig;
   open: boolean;
   onOpenChange: (next: boolean) => void;
+  pendingPrompt?: string | null;
+  onPromptConsumed?: () => void;
+  onFirstChat?: () => void;
 }
 
 export function BurxkAssistant({
@@ -32,6 +35,9 @@ export function BurxkAssistant({
   config,
   open,
   onOpenChange,
+  pendingPrompt,
+  onPromptConsumed,
+  onFirstChat,
 }: BurxkAssistantProps) {
   const t = COPY[lang].assistant;
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -95,6 +101,7 @@ export function BurxkAssistant({
     setMessages((prev) => [...prev, userMsg]);
     if (!textOverride) setInput('');
     setLoading(true);
+    onFirstChat?.();
 
     try {
       const res = await fetch('/api/assistant', {
@@ -143,6 +150,15 @@ export function BurxkAssistant({
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (open && pendingPrompt && pendingPrompt.trim()) {
+      const q = pendingPrompt;
+      onPromptConsumed?.();
+      void sendMessage(q);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pendingPrompt]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();

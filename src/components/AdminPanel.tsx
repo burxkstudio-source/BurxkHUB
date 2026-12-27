@@ -27,11 +27,12 @@ import {
   type Language,
   type ProjectCategory,
   type ProjectItem,
+  type RoadmapStatus,
   type SiteOverrides,
   type StorePayload,
 } from '../data/content';
 
-type AdminTab = 'overview' | 'projects' | 'changelog' | 'studio' | 'backup';
+type AdminTab = 'overview' | 'projects' | 'changelog' | 'roadmap' | 'studio' | 'backup';
 
 interface AdminPanelProps {
   open: boolean;
@@ -161,6 +162,14 @@ export function AdminPanel({
   const [logColor, setLogColor] = useState<'violet' | 'blue' | 'emerald'>('violet');
   const [logDescTr, setLogDescTr] = useState('');
   const [logDescEn, setLogDescEn] = useState('');
+
+  // Roadmap form state
+  const [rmTitleTr, setRmTitleTr] = useState('');
+  const [rmTitleEn, setRmTitleEn] = useState('');
+  const [rmDescTr, setRmDescTr] = useState('');
+  const [rmDescEn, setRmDescEn] = useState('');
+  const [rmCategory, setRmCategory] = useState<Exclude<ProjectCategory, 'all'>>('desktop');
+  const [rmStatus, setRmStatus] = useState<RoadmapStatus>('planned');
 
   // Studio & Assistant settings state
   const [siteDraft, setSiteDraft] = useState<SiteOverrides>(store.site);
@@ -448,6 +457,64 @@ export function AdminPanel({
     }
   };
 
+  const handleAddRoadmap = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!rmTitleTr.trim() || !rmDescTr.trim()) return;
+    setBusy(true);
+    try {
+      const data = (await authedFetch('/api/admin/roadmap', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: { tr: rmTitleTr, en: rmTitleEn || rmTitleTr },
+          description: { tr: rmDescTr, en: rmDescEn || rmDescTr },
+          category: rmCategory,
+          status: rmStatus,
+          votes: 1,
+        }),
+      })) as StorePayload;
+      onStoreUpdate(data);
+      setRmTitleTr('');
+      setRmTitleEn('');
+      setRmDescTr('');
+      setRmDescEn('');
+      onNotify(isTr ? 'Yol haritası öğesi eklendi!' : 'Roadmap item added!');
+    } catch (err) {
+      onNotify((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateRoadmapStatus = async (id: string, status: RoadmapStatus) => {
+    setBusy(true);
+    try {
+      const data = (await authedFetch(`/api/admin/roadmap/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      })) as StorePayload;
+      onStoreUpdate(data);
+    } catch (err) {
+      onNotify((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteRoadmap = async (id: string) => {
+    setBusy(true);
+    try {
+      const data = (await authedFetch(`/api/admin/roadmap/${id}`, {
+        method: 'DELETE',
+      })) as StorePayload;
+      onStoreUpdate(data);
+      onNotify(isTr ? 'Yol haritası öğesi silindi.' : 'Roadmap item deleted.');
+    } catch (err) {
+      onNotify((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -704,6 +771,7 @@ export function AdminPanel({
                   { id: 'overview', icon: LayoutDashboard, label: isTr ? 'Genel Bakış' : 'Overview' },
                   { id: 'projects', icon: FolderPlus, label: isTr ? 'Projeler' : 'Projects' },
                   { id: 'changelog', icon: History, label: isTr ? 'Günlük' : 'Changelog' },
+                  { id: 'roadmap', icon: Plus, label: isTr ? 'Yol Haritası' : 'Roadmap' },
                   { id: 'studio', icon: Settings, label: isTr ? 'Stüdyo & AI' : 'Studio & AI' },
                   { id: 'backup', icon: Database, label: isTr ? 'Yedek & Sıfırla' : 'Backup' },
                 ] as const
@@ -1259,6 +1327,121 @@ export function AdminPanel({
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: ROADMAP */}
+              {activeTab === 'roadmap' && (
+                <div className="space-y-6">
+                  <form
+                    onSubmit={handleAddRoadmap}
+                    className="space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4"
+                  >
+                    <h3 className="font-display text-sm font-semibold text-white">
+                      {isTr ? 'Yeni Yol Haritası Hedefi' : 'Add Roadmap Item'}
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        className={inputClass}
+                        placeholder={isTr ? 'Başlık (TR)' : 'Title (TR)'}
+                        required
+                        value={rmTitleTr}
+                        onChange={(e) => setRmTitleTr(e.target.value)}
+                      />
+                      <input
+                        className={inputClass}
+                        placeholder={isTr ? 'Başlık (EN)' : 'Title (EN)'}
+                        value={rmTitleEn}
+                        onChange={(e) => setRmTitleEn(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        className={inputClass}
+                        placeholder={isTr ? 'Açıklama (TR)' : 'Description (TR)'}
+                        required
+                        value={rmDescTr}
+                        onChange={(e) => setRmDescTr(e.target.value)}
+                      />
+                      <input
+                        className={inputClass}
+                        placeholder={isTr ? 'Açıklama (EN)' : 'Description (EN)'}
+                        value={rmDescEn}
+                        onChange={(e) => setRmDescEn(e.target.value)}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <select
+                        className={inputClass}
+                        value={rmCategory}
+                        onChange={(e) =>
+                          setRmCategory(e.target.value as Exclude<ProjectCategory, 'all'>)
+                        }
+                      >
+                        <option value="game" className="bg-[#0b0f1c]">Game</option>
+                        <option value="desktop" className="bg-[#0b0f1c]">Desktop</option>
+                        <option value="ai" className="bg-[#0b0f1c]">AI</option>
+                      </select>
+                      <select
+                        className={inputClass}
+                        value={rmStatus}
+                        onChange={(e) => setRmStatus(e.target.value as RoadmapStatus)}
+                      >
+                        <option value="planned" className="bg-[#0b0f1c]">Planned</option>
+                        <option value="in-progress" className="bg-[#0b0f1c]">In Progress</option>
+                        <option value="soon" className="bg-[#0b0f1c]">Coming Soon</option>
+                        <option value="shipped" className="bg-[#0b0f1c]">Shipped</option>
+                      </select>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{isTr ? 'Hedef Ekle' : 'Add Item'}</span>
+                    </button>
+                  </form>
+
+                  <div className="space-y-2.5">
+                    {(store.roadmap ?? []).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3.5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-white truncate">
+                            {item.title[lang]}
+                          </p>
+                          <p className="text-xs text-slate-400 truncate">
+                            {item.votes} {isTr ? 'oy' : 'votes'} · {item.category}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            className="rounded-lg border border-white/12 bg-[#0b0f1c] px-2.5 py-1.5 text-xs text-slate-200"
+                            value={item.status}
+                            onChange={(e) =>
+                              handleUpdateRoadmapStatus(item.id, e.target.value as RoadmapStatus)
+                            }
+                          >
+                            <option value="planned">Planned</option>
+                            <option value="in-progress">In Progress</option>
+                            <option value="soon">Coming Soon</option>
+                            <option value="shipped">Shipped</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRoadmap(item.id)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                            aria-label={isTr ? 'Sil' : 'Delete'}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

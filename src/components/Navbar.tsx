@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe, Menu, X } from 'lucide-react';
+import { Award, Command, Globe, Menu, X } from 'lucide-react';
 import { COPY, SOCIAL_LINKS, type Language } from '../data/content';
 
 export function InstagramIcon({ className = 'h-4 w-4' }: { className?: string }) {
@@ -26,9 +26,20 @@ interface NavbarProps {
   onToggleLang: () => void;
   activeSection: string;
   onSystemScan: () => void;
+  onOpenPalette: (tab?: 'commands' | 'achievements') => void;
+  unlockedCount: number;
+  totalBadges: number;
 }
 
-export function Navbar({ lang, onToggleLang, activeSection, onSystemScan }: NavbarProps) {
+export function Navbar({
+  lang,
+  onToggleLang,
+  activeSection,
+  onSystemScan,
+  onOpenPalette,
+  unlockedCount,
+  totalBadges,
+}: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const t = COPY[lang].nav;
@@ -52,6 +63,7 @@ export function Navbar({ lang, onToggleLang, activeSection, onSystemScan }: Navb
   const navItems = [
     { id: 'projects', href: '#projects', label: t.projects },
     { id: 'lab', href: '#lab', label: t.lab },
+    { id: 'roadmap', href: '#roadmap', label: t.roadmap },
     { id: 'changelog', href: '#changelog', label: t.changelog },
     { id: 'about', href: '#about', label: t.about },
   ];
@@ -112,8 +124,30 @@ export function Navbar({ lang, onToggleLang, activeSection, onSystemScan }: Navb
           })}
         </nav>
 
-        {/* Right: TR/EN Toggle & Instagram */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Right: Command Palette, Achievements, TR/EN Toggle & Instagram */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onOpenPalette('commands')}
+            title="Ctrl+K"
+            aria-label={COPY[lang].palette.trigger}
+            className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[11px] text-slate-300 transition-colors hover:border-white/25 hover:bg-white/[0.09] hover:text-white cursor-pointer"
+          >
+            <Command className="h-3.5 w-3.5 text-[var(--accent-c)]" aria-hidden="true" />
+            <span className="hidden lg:inline">Ctrl+K</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenPalette('achievements')}
+            title={COPY[lang].achievements.title}
+            aria-label={COPY[lang].achievements.title}
+            className="hidden sm:inline-flex h-9 items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[11px] text-amber-200 transition-colors hover:border-amber-400/40 hover:bg-amber-500/15 cursor-pointer tabular-nums"
+          >
+            <Award className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            <span>{unlockedCount}/{totalBadges}</span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleLang}

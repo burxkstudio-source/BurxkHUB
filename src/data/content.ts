@@ -2,7 +2,18 @@ export type Language = 'tr' | 'en';
 
 export type ProjectCategory = 'all' | 'game' | 'desktop' | 'ai';
 
-export type CosmicThemeMode = 'deep-space' | 'supernova';
+export type CosmicThemeMode = 'deep-space' | 'supernova' | 'aurora' | 'quartz';
+
+export type RoadmapStatus = 'planned' | 'in-progress' | 'soon' | 'shipped';
+
+export interface RoadmapItem {
+  id: string;
+  title: Record<Language, string>;
+  description: Record<Language, string>;
+  category: Exclude<ProjectCategory, 'all'>;
+  status: RoadmapStatus;
+  votes: number;
+}
 
 export interface CosmicSettings {
   starDensity: number; // 0 to 100
@@ -84,6 +95,7 @@ export interface SiteOverrides {
 export interface StorePayload {
   projects: ProjectItem[];
   changelog: ChangelogEntry[];
+  roadmap: RoadmapItem[];
   assistant: AssistantConfig;
   site: SiteOverrides;
   updatedAt: string;
@@ -499,6 +511,65 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   },
 ];
 
+export const DEFAULT_ROADMAP: RoadmapItem[] = [
+  {
+    id: 'rm-last-lesson-11',
+    title: {
+      tr: 'The Last Lesson v1.1',
+      en: 'The Last Lesson v1.1',
+    },
+    description: {
+      tr: 'El feneri ışık dağılımı, gölge dengesi ve karanlık koridor atmosfer iyileştirmeleri.',
+      en: 'Refined flashlight falloff, shadow balance, and dark hallway atmospheric polish.',
+    },
+    category: 'game',
+    status: 'in-progress',
+    votes: 14,
+  },
+  {
+    id: 'rm-customizing-widgets',
+    title: {
+      tr: 'Burxk Customizing Widget Sistemi',
+      en: 'Burxk Customizing Widget System',
+    },
+    description: {
+      tr: 'Dinamik Notch ve masaüstü için hafif sistem monitörü, müzik ve hızlı araç eklentileri.',
+      en: 'Lightweight system monitor, media, and quick-utility plugins for the Dynamic Notch and desktop.',
+    },
+    category: 'desktop',
+    status: 'planned',
+    votes: 19,
+  },
+  {
+    id: 'rm-burakai-voice',
+    title: {
+      tr: 'BurakAI Pro Ultra Sesli Mod',
+      en: 'BurakAI Pro Ultra Voice Mode',
+    },
+    description: {
+      tr: 'Tarayıcı içinde düşük gecikmeli sesli etkileşim ve hızlı komut kısayolları.',
+      en: 'Low-latency in-browser voice interaction and quick command shortcuts.',
+    },
+    category: 'ai',
+    status: 'soon',
+    votes: 11,
+  },
+  {
+    id: 'rm-burxk-hub-installer',
+    title: {
+      tr: 'BURXK Hub Masaüstü Yükleyici',
+      en: 'BURXK Hub Desktop Launcher',
+    },
+    description: {
+      tr: 'Tüm oyun ve Windows araçlarını tek pencereden takip edip güncelleyen hafif başlatıcı.',
+      en: 'A lightweight launcher to track and update all BURXK games and Windows utilities in one place.',
+    },
+    category: 'desktop',
+    status: 'planned',
+    votes: 9,
+  },
+];
+
 export const COPY = {
   tr: {
     nav: {
@@ -506,6 +577,7 @@ export const COPY = {
       systemScanToast: 'Kozmik radar taraması tamamlandı.',
       projects: 'Projeler',
       lab: '3D Laboratuvar',
+      roadmap: 'Yol Haritası',
       changelog: 'Geliştirme Günlüğü',
       about: 'Hakkında',
       instagram: 'Instagram',
@@ -530,8 +602,64 @@ export const COPY = {
         game: 'Oyunlar',
         desktop: 'Masaüstü Yazılımı',
         ai: 'Yapay Zekâ',
+        favorites: 'Favoriler',
       },
-      empty: 'Bu kategoride henüz proje bulunmuyor.',
+      searchPlaceholder: 'Proje, etiket veya teknoloji ara...',
+      sortLabel: 'Sırala',
+      sortOptions: {
+        featured: 'Öne Çıkan',
+        name: 'A → Z',
+        latest: 'En Yeni',
+        favorites: 'Favoriler',
+      },
+      resultCount: '{count} proje',
+      favoriteAdd: 'Favorilere ekle',
+      favoriteRemove: 'Favorilerden çıkar',
+      compareAdd: 'Karşılaştır',
+      compareRemove: 'Karşılaştırmadan çıkar',
+      compareLimit: 'En fazla 3 proje karşılaştırılabilir.',
+      shareProject: 'Paylaş / QR',
+      empty: 'Bu filtreyle eşleşen proje bulunmuyor.',
+      clearSearch: 'Filtreyi Temizle',
+    },
+    compare: {
+      trayLabel: 'Karşılaştırma',
+      openButton: 'Karşılaştır',
+      clearButton: 'Temizle',
+      title: 'Proje Karşılaştırma',
+      subtitle: 'Seçili BURXK projelerinin teknik ve sürüm karşılaştırması.',
+      needTwo: 'Karşılaştırmak için en az 2 proje seçin.',
+      category: 'Kategori',
+      version: 'Sürüm',
+      status: 'Durum',
+      specs: 'Teknik Özellikler',
+      highlights: 'Öne Çıkanlar',
+      openProject: 'Projeye Git',
+      close: 'Kapat',
+    },
+    share: {
+      title: 'Paylaş & QR Kod',
+      subtitle: 'Bu bağlantıyı telefon kamerasıyla tarat veya tek tıkla kopyala.',
+      qrHint: 'Doğrudan erişim QR kodu',
+      copyDirectLink: 'Doğrudan Linki Kopyala',
+      copyHandle: '@burxkstudio Kopyala',
+      copiedLink: 'Doğrudan bağlantı panoya kopyalandı!',
+      copiedHandle: '@burxkstudio panoya kopyalandı!',
+      close: 'Kapat',
+    },
+    roadmap: {
+      kicker: 'Gelecek Planları',
+      title: 'Yol Haritası',
+      subtitle: 'Sırada ne var? Özelliklere oy ver, önceliği birlikte belirleyelim.',
+      voteLabel: 'Oy Ver',
+      votedLabel: 'Oylandı',
+      status: {
+        planned: 'Planlandı',
+        'in-progress': 'Geliştiriliyor',
+        soon: 'Yakında',
+        shipped: 'Yayınlandı',
+      },
+      voteError: 'Oy kaydedilemedi. Lütfen tekrar deneyin.',
     },
     modal: {
       close: 'Kapat',
@@ -543,6 +671,7 @@ export const COPY = {
       highlights: 'Öne Çıkan Özellikler',
       recoveryTitle: 'Görev Çubuğu Kurtarma Güvencesi',
       notes: 'Bilinen Notlar',
+      shareButton: 'QR / Paylaş',
     },
     changelog: {
       kicker: 'Sürüm Zaman Çizelgesi',
@@ -558,6 +687,7 @@ export const COPY = {
       shareTitle: 'Tek Tıkla Paylaş',
       copyHandle: '@burxkstudio Kopyala',
       copySite: 'Site Bağlantısını Kopyala',
+      shareQr: 'QR Kod Göster',
       copiedHandle: '@burxkstudio panoya kopyalandı!',
       copiedSite: 'Site bağlantısı panoya kopyalandı!',
     },
@@ -565,6 +695,12 @@ export const COPY = {
       button: 'Kozmik Kontrol',
       title: 'Atmosfer Kontrolü',
       themeLabel: 'Tema Modu',
+      themes: {
+        'deep-space': 'Derin Uzay',
+        supernova: 'Süpernova',
+        aurora: 'Aurora',
+        quartz: 'Buzul Kuvars',
+      },
       deepSpace: 'Derin Uzay',
       supernova: 'Süpernova',
       starDensity: 'Yıldız Yoğunluğu',
@@ -573,8 +709,100 @@ export const COPY = {
       motionLabel: 'Yıldız Hareketi',
       motionOn: 'Açık',
       motionOff: 'Duraklatıldı',
+      audioTitle: 'Bilim Kurgu Ses Motoru',
+      ambientLabel: 'Uzay Ambiyansı',
+      sfxLabel: 'Arayüz Sesleri',
+      volumeLabel: 'Ses Seviyesi',
+      hudLabel: 'FPS & Telemetri HUD',
+      zenLabel: 'Zen Uzay Modu',
+      zenHint: 'Arayüzü gizle ve sadece uzayı izle',
       reset: 'Sıfırla',
       close: 'Kapat',
+    },
+    zen: {
+      badge: 'Zen Uzay Modu aktif',
+      exit: 'Arayüze Dön',
+    },
+    hud: {
+      stars: 'Yıldız',
+      theme: 'Tema',
+      audio: 'Ses',
+      on: 'Açık',
+      off: 'Kapalı',
+      close: 'HUD Kapat',
+    },
+    palette: {
+      trigger: 'Komutlar',
+      placeholder: 'Proje, komut veya tema ara... (Ctrl+K)',
+      empty: 'Eşleşen sonuç bulunamadı.',
+      tabs: {
+        commands: 'Komutlar',
+        achievements: 'Başarımlar',
+      },
+      groups: {
+        projects: 'Projeler',
+        actions: 'Hızlı Eylemler',
+        themes: 'Kozmik Temalar',
+      },
+      hint: '↑↓ Gezin · Enter Çalıştır · ESC Kapat',
+    },
+    terminal: {
+      title: 'BURXK Komut Terminali',
+      placeholder: 'Komut yaz (help)...',
+      hint: 'İpucu: help, projects, theme aurora, warp, scan, game, achievements',
+      close: 'Kapat',
+      welcome: 'BURXK CLI v2.0 hazır. Kullanılabilir komutlar için "help" yazın.',
+    },
+    game: {
+      title: 'Asteroid Avcısı',
+      subtitle: 'BURXK Mini Arcade',
+      start: 'Oyunu Başlat',
+      restart: 'Tekrar Oyna',
+      score: 'Skor',
+      highScore: 'En Yüksek',
+      lives: 'Can',
+      wave: 'Dalga',
+      shield: 'Kalkan',
+      controlsHint: 'WASD / Oklar: Uç · Boşluk: Ateş Et',
+      gameOver: 'Görev Sona Erdi',
+      newRecord: 'Yeni Rekor!',
+      close: 'Kapat',
+    },
+    achievements: {
+      title: 'Kâşif Rozetleri',
+      unlockedToast: 'Rozet Açıldı',
+      progress: '{done} / {total} tamamlandı',
+      locked: 'Kilitli',
+      items: {
+        warp: {
+          title: 'Warp Gezgini',
+          desc: 'Işık hızı geçişini (Warp) tetikle.',
+        },
+        radar: {
+          title: 'Radar Operatörü',
+          desc: 'Kozmik radar taramasını çalıştır.',
+        },
+        terminal: {
+          title: 'Terminal Uzmanı',
+          desc: 'BURXK Terminalinde bir komut çalıştır.',
+        },
+        pilot: {
+          title: 'Asteroid Pilotu',
+          desc: 'Asteroid Avcısı oyununda 100+ skor yap.',
+        },
+        theme: {
+          title: 'Tema Kâşifi',
+          desc: '4 farklı kozmik atmosferin tamamını keşfet.',
+        },
+        assistant: {
+          title: 'Asistan Dostu',
+          desc: 'Burxk Asistan ile ilk sohbetini başlat.',
+        },
+      },
+    },
+    boot: {
+      label: 'BURXK ÇEKİRDEĞİ BAŞLATILIYOR',
+      skip: 'Atla',
     },
     lab: {
       kicker: 'Etkileşimli 3D Sahne',
@@ -592,7 +820,7 @@ export const COPY = {
         {
           id: 'orbital',
           title: 'Kozmik Yerçekimi Yörüngesi',
-          subtitle: 'Oyun, Masaüstü ve Yapay Zekâ uydularıyla canlı 3D halka sistemi.',
+          subtitle: 'Oyun, Masaüstü ve Yapay Zekâ uydularıyla canlı 3D halka sistemi ve ışıldayan çekirdek diski.',
         },
         {
           id: 'wave',
@@ -621,6 +849,9 @@ export const COPY = {
     footer: {
       tagline: 'BURXK — Fikirden Ürüne Bağımsız Geliştirme Stüdyosu',
       copyLink: 'Bağlantıyı Kopyala',
+      terminal: 'Terminal',
+      game: 'Asteroid Oyunu',
+      commandPalette: 'Komut Paleti',
       admin: 'Yönetim',
     },
   },
@@ -630,6 +861,7 @@ export const COPY = {
       systemScanToast: 'Cosmic radar scan completed.',
       projects: 'Projects',
       lab: '3D Visual Lab',
+      roadmap: 'Roadmap',
       changelog: 'Changelog',
       about: 'About',
       instagram: 'Instagram',
@@ -654,8 +886,64 @@ export const COPY = {
         game: 'Games',
         desktop: 'Desktop Software',
         ai: 'AI',
+        favorites: 'Favorites',
       },
-      empty: 'No projects found in this category yet.',
+      searchPlaceholder: 'Search projects, tags, or stack...',
+      sortLabel: 'Sort',
+      sortOptions: {
+        featured: 'Featured',
+        name: 'A → Z',
+        latest: 'Latest',
+        favorites: 'Favorites',
+      },
+      resultCount: '{count} projects',
+      favoriteAdd: 'Add to favorites',
+      favoriteRemove: 'Remove from favorites',
+      compareAdd: 'Compare',
+      compareRemove: 'Remove from compare',
+      compareLimit: 'You can compare up to 3 projects at once.',
+      shareProject: 'Share / QR',
+      empty: 'No projects match your current filter.',
+      clearSearch: 'Clear Filters',
+    },
+    compare: {
+      trayLabel: 'Comparison',
+      openButton: 'Compare',
+      clearButton: 'Clear',
+      title: 'Project Comparison',
+      subtitle: 'Side-by-side technical and release overview of selected BURXK projects.',
+      needTwo: 'Select at least 2 projects to compare.',
+      category: 'Category',
+      version: 'Version',
+      status: 'Status',
+      specs: 'Technical Specs',
+      highlights: 'Highlights',
+      openProject: 'Open Project',
+      close: 'Close',
+    },
+    share: {
+      title: 'Share & QR Code',
+      subtitle: 'Scan with your phone camera or copy the direct link in one click.',
+      qrHint: 'Direct access QR code',
+      copyDirectLink: 'Copy Direct Link',
+      copyHandle: 'Copy @burxkstudio',
+      copiedLink: 'Direct link copied to clipboard!',
+      copiedHandle: '@burxkstudio copied to clipboard!',
+      close: 'Close',
+    },
+    roadmap: {
+      kicker: 'What Is Next',
+      title: 'Studio Roadmap',
+      subtitle: 'Upvote upcoming features and help shape BURXK release priorities.',
+      voteLabel: 'Upvote',
+      votedLabel: 'Upvoted',
+      status: {
+        planned: 'Planned',
+        'in-progress': 'In Progress',
+        soon: 'Coming Soon',
+        shipped: 'Shipped',
+      },
+      voteError: 'Could not save vote. Please try again.',
     },
     modal: {
       close: 'Close',
@@ -667,6 +955,7 @@ export const COPY = {
       highlights: 'Key Highlights',
       recoveryTitle: 'Taskbar Recovery Safety',
       notes: 'Release Notes',
+      shareButton: 'QR / Share',
     },
     changelog: {
       kicker: 'Release Timeline',
@@ -682,6 +971,7 @@ export const COPY = {
       shareTitle: 'Quick Share',
       copyHandle: 'Copy @burxkstudio',
       copySite: 'Copy Site Link',
+      shareQr: 'Show QR Code',
       copiedHandle: '@burxkstudio copied to clipboard!',
       copiedSite: 'Site link copied to clipboard!',
     },
@@ -689,6 +979,12 @@ export const COPY = {
       button: 'Cosmic Control',
       title: 'Atmosphere Control',
       themeLabel: 'Theme Mode',
+      themes: {
+        'deep-space': 'Deep Space',
+        supernova: 'Supernova',
+        aurora: 'Aurora',
+        quartz: 'Ice Quartz',
+      },
       deepSpace: 'Deep Space',
       supernova: 'Supernova',
       starDensity: 'Star Density',
@@ -697,8 +993,100 @@ export const COPY = {
       motionLabel: 'Star Motion',
       motionOn: 'Active',
       motionOff: 'Paused',
+      audioTitle: 'Sci-Fi Audio Engine',
+      ambientLabel: 'Space Ambience',
+      sfxLabel: 'UI Sound Effects',
+      volumeLabel: 'Master Volume',
+      hudLabel: 'FPS & Telemetry HUD',
+      zenLabel: 'Zen Space Mode',
+      zenHint: 'Hide interface and enjoy pure space',
       reset: 'Reset',
       close: 'Close',
+    },
+    zen: {
+      badge: 'Zen Space Mode active',
+      exit: 'Restore UI',
+    },
+    hud: {
+      stars: 'Stars',
+      theme: 'Theme',
+      audio: 'Audio',
+      on: 'On',
+      off: 'Off',
+      close: 'Hide HUD',
+    },
+    palette: {
+      trigger: 'Commands',
+      placeholder: 'Search projects, commands, or themes... (Ctrl+K)',
+      empty: 'No matching results found.',
+      tabs: {
+        commands: 'Commands',
+        achievements: 'Badges',
+      },
+      groups: {
+        projects: 'Projects',
+        actions: 'Quick Actions',
+        themes: 'Cosmic Themes',
+      },
+      hint: '↑↓ Navigate · Enter Run · ESC Close',
+    },
+    terminal: {
+      title: 'BURXK Command Terminal',
+      placeholder: 'Type a command (help)...',
+      hint: 'Try: help, projects, theme aurora, warp, scan, game, achievements',
+      close: 'Close',
+      welcome: 'BURXK CLI v2.0 online. Type "help" for available commands.',
+    },
+    game: {
+      title: 'Asteroid Hunter',
+      subtitle: 'BURXK Mini Arcade',
+      start: 'Start Game',
+      restart: 'Play Again',
+      score: 'Score',
+      highScore: 'Best',
+      lives: 'Lives',
+      wave: 'Wave',
+      shield: 'Shield',
+      controlsHint: 'WASD / Arrows: Fly · Space: Fire',
+      gameOver: 'Mission Over',
+      newRecord: 'New Record!',
+      close: 'Close',
+    },
+    achievements: {
+      title: 'Explorer Badges',
+      unlockedToast: 'Badge Unlocked',
+      progress: '{done} / {total} unlocked',
+      locked: 'Locked',
+      items: {
+        warp: {
+          title: 'Warp Traveler',
+          desc: 'Trigger a lightspeed warp jump.',
+        },
+        radar: {
+          title: 'Radar Operator',
+          desc: 'Run a cosmic radar scan.',
+        },
+        terminal: {
+          title: 'Terminal Hacker',
+          desc: 'Execute a command inside the BURXK Terminal.',
+        },
+        pilot: {
+          title: 'Asteroid Pilot',
+          desc: 'Score 100+ points in Asteroid Hunter.',
+        },
+        theme: {
+          title: 'Theme Explorer',
+          desc: 'Experience all 4 cosmic atmosphere themes.',
+        },
+        assistant: {
+          title: 'AI Companion',
+          desc: 'Start a conversation with Burxk Assistant.',
+        },
+      },
+    },
+    boot: {
+      label: 'INITIALIZING BURXK CORE',
+      skip: 'Skip',
     },
     lab: {
       kicker: 'Interactive 3D Stage',
@@ -716,7 +1104,7 @@ export const COPY = {
         {
           id: 'orbital',
           title: 'Cosmic Gravity Ring',
-          subtitle: 'Interactive 3D orbital system powered by Game, Desktop, and AI satellites.',
+          subtitle: 'Interactive 3D orbital system with a luminous accretion disk core.',
         },
         {
           id: 'wave',
@@ -745,6 +1133,9 @@ export const COPY = {
     footer: {
       tagline: 'BURXK — Independent Development Studio from Idea to Product',
       copyLink: 'Copy Link',
+      terminal: 'Terminal',
+      game: 'Asteroid Game',
+      commandPalette: 'Command Palette',
       admin: 'Admin',
     },
   },

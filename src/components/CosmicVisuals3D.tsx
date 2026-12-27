@@ -19,6 +19,136 @@ interface TesseractProps {
   themeMode?: CosmicThemeMode;
 }
 
+const LAB_PALETTES: Record<
+  CosmicThemeMode,
+  {
+    haloA: string;
+    haloB: string;
+    edgeFrontA: string;
+    edgeFrontB: string;
+    edgeBackA: string;
+    edgeBackB: string;
+    orbA: string;
+    orbB: string;
+    nodeDot: string;
+    nodeGlow: string;
+    satColors: [string, string, string];
+    sphere0: string;
+    sphere1: string;
+    sphere2: string;
+    sphere3: string;
+    ringFront: string;
+    ringBack: string;
+    wave0: string;
+    wave1: string;
+    wave2: string;
+    wavePeak: string;
+    waveLow: string;
+    kickerClass: string;
+  }
+> = {
+  'deep-space': {
+    haloA: 'rgba(124, 58, 237, 0.34)',
+    haloB: 'rgba(37, 99, 235, 0.14)',
+    edgeFrontA: '167, 139, 250',
+    edgeFrontB: '56, 189, 248',
+    edgeBackA: '124, 58, 237',
+    edgeBackB: '37, 99, 235',
+    orbA: '167, 139, 250',
+    orbB: '56, 189, 248',
+    nodeDot: '224, 242, 254',
+    nodeGlow: '167, 139, 250',
+    satColors: ['#818cf8', '#a78bfa', '#38bdf8'],
+    sphere0: '#e0e7ff',
+    sphere1: '#7c3aed',
+    sphere2: '#1e1b4b',
+    sphere3: '#03050a',
+    ringFront: 'rgba(139, 92, 246, 0.58)',
+    ringBack: 'rgba(56, 189, 248, 0.24)',
+    wave0: '124, 58, 237',
+    wave1: '96, 165, 250',
+    wave2: '56, 189, 248',
+    wavePeak: '196, 241, 255',
+    waveLow: '167, 139, 250',
+    kickerClass: 'text-cyan-300/90',
+  },
+  supernova: {
+    haloA: 'rgba(234, 88, 12, 0.34)',
+    haloB: 'rgba(220, 38, 38, 0.16)',
+    edgeFrontA: '251, 191, 36',
+    edgeFrontB: '249, 115, 22',
+    edgeBackA: '220, 38, 38',
+    edgeBackB: '234, 88, 12',
+    orbA: '251, 191, 36',
+    orbB: '248, 113, 113',
+    nodeDot: '254, 243, 199',
+    nodeGlow: '251, 146, 60',
+    satColors: ['#fb7185', '#fb923c', '#fbbf24'],
+    sphere0: '#fef08a',
+    sphere1: '#ea580c',
+    sphere2: '#450a0a',
+    sphere3: '#090303',
+    ringFront: 'rgba(251, 146, 60, 0.6)',
+    ringBack: 'rgba(248, 113, 113, 0.26)',
+    wave0: '220, 38, 38',
+    wave1: '249, 115, 22',
+    wave2: '251, 191, 36',
+    wavePeak: '254, 240, 138',
+    waveLow: '251, 146, 60',
+    kickerClass: 'text-amber-300/90',
+  },
+  aurora: {
+    haloA: 'rgba(16, 185, 129, 0.32)',
+    haloB: 'rgba(6, 182, 212, 0.14)',
+    edgeFrontA: '52, 211, 153',
+    edgeFrontB: '34, 211, 238',
+    edgeBackA: '5, 150, 105',
+    edgeBackB: '8, 145, 178',
+    orbA: '52, 211, 153',
+    orbB: '34, 211, 238',
+    nodeDot: '236, 253, 245',
+    nodeGlow: '52, 211, 153',
+    satColors: ['#34d399', '#22d3ee', '#a7f3d0'],
+    sphere0: '#d1fae5',
+    sphere1: '#10b981',
+    sphere2: '#064e3b',
+    sphere3: '#02090a',
+    ringFront: 'rgba(52, 211, 153, 0.58)',
+    ringBack: 'rgba(34, 211, 238, 0.25)',
+    wave0: '16, 185, 129',
+    wave1: '6, 182, 212',
+    wave2: '110, 231, 183',
+    wavePeak: '236, 253, 245',
+    waveLow: '52, 211, 153',
+    kickerClass: 'text-emerald-300/90',
+  },
+  quartz: {
+    haloA: 'rgba(148, 163, 184, 0.28)',
+    haloB: 'rgba(56, 189, 248, 0.14)',
+    edgeFrontA: '226, 232, 240',
+    edgeFrontB: '125, 211, 252',
+    edgeBackA: '148, 163, 184',
+    edgeBackB: '56, 189, 248',
+    orbA: '226, 232, 240',
+    orbB: '125, 211, 252',
+    nodeDot: '248, 250, 252',
+    nodeGlow: '186, 230, 253',
+    satColors: ['#e2e8f0', '#7dd3fc', '#94a3b8'],
+    sphere0: '#f8fafc',
+    sphere1: '#38bdf8',
+    sphere2: '#1e293b',
+    sphere3: '#05080f',
+    ringFront: 'rgba(226, 232, 240, 0.56)',
+    ringBack: 'rgba(125, 211, 252, 0.25)',
+    wave0: '148, 163, 184',
+    wave1: '125, 211, 252',
+    wave2: '226, 232, 240',
+    wavePeak: '248, 250, 252',
+    waveLow: '148, 163, 184',
+    kickerClass: 'text-sky-200/90',
+  },
+};
+
 export function Tesseract3DCanvas({
   className = '',
   motionEnabled,
@@ -97,7 +227,7 @@ export function Tesseract3DCanvas({
     const draw = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
-      const isNova = themeRef.current === 'supernova';
+      const pal = LAB_PALETTES[themeRef.current] ?? LAB_PALETTES['deep-space'];
 
       if (motionEnabled) {
         t += dt;
@@ -115,14 +245,8 @@ export function Tesseract3DCanvas({
       const scale = Math.min(width, height) * (compact ? 0.34 : 0.36);
 
       const halo = ctx.createRadialGradient(cx, cy, 4, cx, cy, scale * 1.9);
-      halo.addColorStop(
-        0,
-        isNova ? 'rgba(234, 88, 12, 0.34)' : 'rgba(124, 58, 237, 0.32)'
-      );
-      halo.addColorStop(
-        0.45,
-        isNova ? 'rgba(220, 38, 38, 0.16)' : 'rgba(37, 99, 235, 0.14)'
-      );
+      halo.addColorStop(0, pal.haloA);
+      halo.addColorStop(0.45, pal.haloB);
       halo.addColorStop(1, 'rgba(5, 6, 10, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
@@ -180,9 +304,7 @@ export function Tesseract3DCanvas({
         const px = cx + ox * scale * 0.72 * p3;
         const py = cy + oy * scale * 0.72 * p3;
         const alpha = Math.max(0.12, Math.min(0.85, (oz + 2) / 3.8));
-        ctx.fillStyle = isNova
-          ? `rgba(${oz > 0 ? '251, 191, 36' : '248, 113, 113'}, ${alpha.toFixed(3)})`
-          : `rgba(${oz > 0 ? '167, 139, 250' : '56, 189, 248'}, ${alpha.toFixed(3)})`;
+        ctx.fillStyle = `rgba(${oz > 0 ? pal.orbA : pal.orbB}, ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(px, py, orb.size * p3, 0, Math.PI * 2);
         ctx.fill();
@@ -201,20 +323,12 @@ export function Tesseract3DCanvas({
       for (const e of sortedEdges) {
         const norm = Math.max(0.2, Math.min(1, (e.depth + 1.6) / 3.2));
         const grad = ctx.createLinearGradient(e.a.x, e.a.y, e.b.x, e.b.y);
-        if (isNova) {
-          if (e.wAvg > 0) {
-            grad.addColorStop(0, `rgba(251, 191, 36, ${(0.28 + norm * 0.7).toFixed(3)})`);
-            grad.addColorStop(1, `rgba(249, 115, 22, ${(0.22 + norm * 0.7).toFixed(3)})`);
-          } else {
-            grad.addColorStop(0, `rgba(220, 38, 38, ${(0.24 + norm * 0.65).toFixed(3)})`);
-            grad.addColorStop(1, `rgba(234, 88, 12, ${(0.2 + norm * 0.62).toFixed(3)})`);
-          }
-        } else if (e.wAvg > 0) {
-          grad.addColorStop(0, `rgba(167, 139, 250, ${(0.25 + norm * 0.72).toFixed(3)})`);
-          grad.addColorStop(1, `rgba(56, 189, 248, ${(0.2 + norm * 0.7).toFixed(3)})`);
+        if (e.wAvg > 0) {
+          grad.addColorStop(0, `rgba(${pal.edgeFrontA}, ${(0.25 + norm * 0.72).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${pal.edgeFrontB}, ${(0.2 + norm * 0.7).toFixed(3)})`);
         } else {
-          grad.addColorStop(0, `rgba(124, 58, 237, ${(0.22 + norm * 0.65).toFixed(3)})`);
-          grad.addColorStop(1, `rgba(37, 99, 235, ${(0.2 + norm * 0.62).toFixed(3)})`);
+          grad.addColorStop(0, `rgba(${pal.edgeBackA}, ${(0.22 + norm * 0.65).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${pal.edgeBackB}, ${(0.2 + norm * 0.62).toFixed(3)})`);
         }
         ctx.strokeStyle = grad;
         ctx.lineWidth = 0.8 + norm * 1.45;
@@ -226,20 +340,13 @@ export function Tesseract3DCanvas({
 
       for (const pt of projected) {
         const norm = Math.max(0.2, Math.min(1, (pt.z + 1.6) / 3.2));
-        ctx.fillStyle = isNova
-          ? `rgba(254, 243, 199, ${(0.42 + norm * 0.58).toFixed(3)})`
-          : `rgba(224, 242, 254, ${(0.4 + norm * 0.6).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${pal.nodeDot}, ${(0.4 + norm * 0.6).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 1.4 + norm * 2.1, 0, Math.PI * 2);
         ctx.fill();
 
         const glow = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 9 * norm);
-        glow.addColorStop(
-          0,
-          isNova
-            ? `rgba(251, 146, 60, ${(norm * 0.6).toFixed(3)})`
-            : `rgba(167, 139, 250, ${(norm * 0.55).toFixed(3)})`
-        );
+        glow.addColorStop(0, `rgba(${pal.nodeGlow}, ${(norm * 0.58).toFixed(3)})`);
         glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
@@ -354,7 +461,7 @@ export function OrbitalGravity3DCanvas({
       tilt: number,
       rot: number,
       front: boolean,
-      isNova: boolean
+      pal: (typeof LAB_PALETTES)[CosmicThemeMode]
     ) => {
       ctx.save();
       ctx.translate(cx, cy);
@@ -369,13 +476,7 @@ export function OrbitalGravity3DCanvas({
         front ? 0 : Math.PI,
         front ? Math.PI : Math.PI * 2
       );
-      ctx.strokeStyle = isNova
-        ? front
-          ? 'rgba(251, 146, 60, 0.6)'
-          : 'rgba(248, 113, 113, 0.26)'
-        : front
-        ? 'rgba(139, 92, 246, 0.55)'
-        : 'rgba(56, 189, 248, 0.24)';
+      ctx.strokeStyle = front ? pal.ringFront : pal.ringBack;
       ctx.lineWidth = front ? 1.5 : 1;
       ctx.stroke();
       ctx.restore();
@@ -385,7 +486,7 @@ export function OrbitalGravity3DCanvas({
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       if (motionEnabled) t += dt;
-      const isNova = themeRef.current === 'supernova';
+      const pal = LAB_PALETTES[themeRef.current] ?? LAB_PALETTES['deep-space'];
 
       ctx.clearRect(0, 0, width, height);
       const cx = width / 2;
@@ -397,7 +498,7 @@ export function OrbitalGravity3DCanvas({
       const satDefs = [
         {
           label: projects[0]?.title ?? 'Games',
-          color: isNova ? '#fb7185' : '#818cf8',
+          color: pal.satColors[0],
           orbit: 1.0,
           speed: 0.55,
           phase: 0.4,
@@ -405,7 +506,7 @@ export function OrbitalGravity3DCanvas({
         },
         {
           label: projects[1]?.title ?? 'Desktop',
-          color: isNova ? '#fb923c' : '#a78bfa',
+          color: pal.satColors[1],
           orbit: 1.24,
           speed: 0.39,
           phase: 2.5,
@@ -413,7 +514,7 @@ export function OrbitalGravity3DCanvas({
         },
         {
           label: projects[2]?.title ?? 'AI',
-          color: isNova ? '#fbbf24' : '#38bdf8',
+          color: pal.satColors[2],
           orbit: 1.44,
           speed: 0.31,
           phase: 4.6,
@@ -445,7 +546,7 @@ export function OrbitalGravity3DCanvas({
       }));
 
       for (const s of satDefs) {
-        drawRingHalf(cx, cy, baseR * s.orbit * 1.45, tilt, rot, false, isNova);
+        drawRingHalf(cx, cy, baseR * s.orbit * 1.45, tilt, rot, false, pal);
       }
 
       for (const p of ringParticles) {
@@ -457,13 +558,7 @@ export function OrbitalGravity3DCanvas({
         const ly = Math.sin(ang) * ry;
         const px = cx + lx * Math.cos(rot) - ly * Math.sin(rot);
         const py = cy + lx * Math.sin(rot) + ly * Math.cos(rot);
-        const rgb = isNova
-          ? p.slot === 0
-            ? '251, 146, 60'
-            : '248, 113, 113'
-          : p.slot === 0
-          ? '167, 139, 250'
-          : '56, 189, 248';
+        const rgb = p.slot === 0 ? pal.orbA : pal.orbB;
         ctx.fillStyle = `rgba(${rgb}, 0.28)`;
         ctx.beginPath();
         ctx.arc(px, py, p.size * 0.85, 0, Math.PI * 2);
@@ -477,19 +572,24 @@ export function OrbitalGravity3DCanvas({
         ctx.fill();
       }
 
+      // Luminous rotating accretion disk / lensing halo
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot + t * 0.12);
+      const diskGrad = ctx.createRadialGradient(0, 0, baseR * 0.72, 0, 0, baseR * 1.55);
+      diskGrad.addColorStop(0, `rgba(${pal.edgeFrontA}, 0.55)`);
+      diskGrad.addColorStop(0.45, `rgba(${pal.edgeFrontB}, 0.2)`);
+      diskGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = diskGrad;
+      ctx.scale(1, Math.max(0.28, Math.abs(Math.sin(tilt)) * 0.62));
+      ctx.beginPath();
+      ctx.arc(0, 0, baseR * 1.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       const coreGlow = ctx.createRadialGradient(cx, cy, 4, cx, cy, baseR * 1.85);
-      coreGlow.addColorStop(
-        0,
-        isNova ? 'rgba(251, 146, 60, 0.78)' : 'rgba(167, 139, 250, 0.72)'
-      );
-      coreGlow.addColorStop(
-        0.32,
-        isNova ? 'rgba(220, 38, 38, 0.36)' : 'rgba(124, 58, 237, 0.32)'
-      );
-      coreGlow.addColorStop(
-        0.65,
-        isNova ? 'rgba(153, 27, 27, 0.16)' : 'rgba(37, 99, 235, 0.14)'
-      );
+      coreGlow.addColorStop(0, pal.haloA);
+      coreGlow.addColorStop(0.45, pal.haloB);
       coreGlow.addColorStop(1, 'rgba(5, 6, 10, 0)');
       ctx.fillStyle = coreGlow;
       ctx.beginPath();
@@ -504,32 +604,24 @@ export function OrbitalGravity3DCanvas({
         cy,
         baseR * 0.82
       );
-      if (isNova) {
-        sphereGrad.addColorStop(0, '#fef08a');
-        sphereGrad.addColorStop(0.28, '#ea580c');
-        sphereGrad.addColorStop(0.7, '#450a0a');
-        sphereGrad.addColorStop(1, '#090303');
-      } else {
-        sphereGrad.addColorStop(0, '#e0e7ff');
-        sphereGrad.addColorStop(0.28, '#7c3aed');
-        sphereGrad.addColorStop(0.7, '#1e1b4b');
-        sphereGrad.addColorStop(1, '#03050a');
-      }
+      sphereGrad.addColorStop(0, pal.sphere0);
+      sphereGrad.addColorStop(0.28, pal.sphere1);
+      sphereGrad.addColorStop(0.7, pal.sphere2);
+      sphereGrad.addColorStop(1, pal.sphere3);
       ctx.fillStyle = sphereGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, baseR * 0.82, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = isNova
-        ? 'rgba(251, 146, 60, 0.5)'
-        : 'rgba(167, 139, 250, 0.45)';
-      ctx.lineWidth = 1.2;
+      // Glowing gravitational lensing rim
+      ctx.strokeStyle = pal.ringFront;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(cx, cy, baseR * 0.82, 0, Math.PI * 2);
+      ctx.arc(cx, cy, baseR * 0.84, 0, Math.PI * 2);
       ctx.stroke();
 
       for (const s of satDefs) {
-        drawRingHalf(cx, cy, baseR * s.orbit * 1.45, tilt, rot, true, isNova);
+        drawRingHalf(cx, cy, baseR * s.orbit * 1.45, tilt, rot, true, pal);
       }
 
       for (const p of ringParticles) {
@@ -541,13 +633,7 @@ export function OrbitalGravity3DCanvas({
         const ly = Math.sin(ang) * ry;
         const px = cx + lx * Math.cos(rot) - ly * Math.sin(rot);
         const py = cy + lx * Math.sin(rot) + ly * Math.cos(rot);
-        const rgb = isNova
-          ? p.slot === 0
-            ? '251, 191, 36'
-            : '249, 115, 22'
-          : p.slot === 0
-          ? '167, 139, 250'
-          : '56, 189, 248';
+        const rgb = p.slot === 0 ? pal.orbA : pal.orbB;
         ctx.fillStyle = `rgba(${rgb}, 0.72)`;
         ctx.beginPath();
         ctx.arc(px, py, p.size * 1.1, 0, Math.PI * 2);
@@ -675,7 +761,7 @@ export function HoloWave3DCanvas({
         t += dt;
         pointerRef.current.pulse = Math.max(0, pointerRef.current.pulse - dt * 1.4);
       }
-      const isNova = themeRef.current === 'supernova';
+      const pal = LAB_PALETTES[themeRef.current] ?? LAB_PALETTES['deep-space'];
 
       ctx.clearRect(0, 0, width, height);
       const cx = width / 2;
@@ -734,15 +820,9 @@ export function HoloWave3DCanvas({
           else ctx.lineTo(pt.x, pt.y);
         }
         const hueGrad = ctx.createLinearGradient(0, horizonY, width, height);
-        if (isNova) {
-          hueGrad.addColorStop(0, `rgba(220, 38, 38, ${(0.14 + depth * 0.54).toFixed(3)})`);
-          hueGrad.addColorStop(0.5, `rgba(249, 115, 22, ${(0.18 + depth * 0.62).toFixed(3)})`);
-          hueGrad.addColorStop(1, `rgba(251, 191, 36, ${(0.14 + depth * 0.54).toFixed(3)})`);
-        } else {
-          hueGrad.addColorStop(0, `rgba(124, 58, 237, ${(0.12 + depth * 0.52).toFixed(3)})`);
-          hueGrad.addColorStop(0.5, `rgba(96, 165, 250, ${(0.16 + depth * 0.62).toFixed(3)})`);
-          hueGrad.addColorStop(1, `rgba(56, 189, 248, ${(0.12 + depth * 0.52).toFixed(3)})`);
-        }
+        hueGrad.addColorStop(0, `rgba(${pal.wave0}, ${(0.12 + depth * 0.52).toFixed(3)})`);
+        hueGrad.addColorStop(0.5, `rgba(${pal.wave1}, ${(0.16 + depth * 0.62).toFixed(3)})`);
+        hueGrad.addColorStop(1, `rgba(${pal.wave2}, ${(0.12 + depth * 0.52).toFixed(3)})`);
         ctx.strokeStyle = hueGrad;
         ctx.lineWidth = 0.7 + depth * 0.9;
         ctx.stroke();
@@ -753,13 +833,10 @@ export function HoloWave3DCanvas({
           const pt = grid[r][c];
           const heightNorm = Math.max(0, Math.min(1, (pt.h + 24) / 48));
           const rad = (0.9 + heightNorm * 1.7) * (0.5 + pt.depth * 0.65);
-          ctx.fillStyle = isNova
-            ? heightNorm > 0.62
-              ? `rgba(254, 240, 138, ${(0.48 + pt.depth * 0.48).toFixed(3)})`
-              : `rgba(251, 146, 60, ${(0.24 + pt.depth * 0.55).toFixed(3)})`
-            : heightNorm > 0.62
-            ? `rgba(196, 241, 255, ${(0.45 + pt.depth * 0.5).toFixed(3)})`
-            : `rgba(167, 139, 250, ${(0.22 + pt.depth * 0.55).toFixed(3)})`;
+          ctx.fillStyle =
+            heightNorm > 0.62
+              ? `rgba(${pal.wavePeak}, ${(0.45 + pt.depth * 0.5).toFixed(3)})`
+              : `rgba(${pal.waveLow}, ${(0.22 + pt.depth * 0.55).toFixed(3)})`;
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
           ctx.fill();
@@ -821,6 +898,7 @@ export function CosmicLabSection({
 }: CosmicLabSectionProps) {
   const t = COPY[lang].lab;
   const [activeSpotlight, setActiveSpotlight] = useState<string | null>(null);
+  const pal = LAB_PALETTES[themeMode] ?? LAB_PALETTES['deep-space'];
   const isNova = themeMode === 'supernova';
 
   const handleMove = (e: MouseEvent<HTMLElement>) => {
@@ -840,11 +918,7 @@ export function CosmicLabSection({
       className="mx-auto max-w-6xl px-5 py-20 sm:px-6 sm:py-24 lg:px-8"
     >
       <div className="mb-10">
-        <p
-          className={`mb-2 font-mono text-xs font-medium tracking-[0.12em] ${
-            isNova ? 'text-amber-300/90' : 'text-cyan-300/90'
-          }`}
-        >
+        <p className={`mb-2 font-mono text-xs font-medium tracking-[0.12em] ${pal.kickerClass}`}>
           {t.kicker}
         </p>
         <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">

@@ -35,21 +35,64 @@ interface BokehDust {
   colorIdx: number;
 }
 
-const DEEP_SPACE_STARS = [
-  '255, 255, 255',
-  '226, 232, 240',
-  '196, 181, 253',
-  '165, 243, 252',
-  '191, 219, 254',
-];
-
-const SUPERNOVA_STARS = [
-  '255, 247, 237',
-  '254, 215, 170',
-  '252, 165, 165',
-  '253, 186, 116',
-  '254, 240, 138',
-];
+const THEME_PALETTES = {
+  'deep-space': {
+    bg: '#05060a',
+    vignette: 'rgba(5, 6, 10,',
+    stars: ['255, 255, 255', '226, 232, 240', '196, 181, 253', '165, 243, 252', '191, 219, 254'],
+    bokeh: ['124, 58, 237', '37, 99, 235', '56, 189, 248'],
+    halo: 'rgba(139, 92, 246, 0.14)',
+    line: '167, 139, 250',
+    cross: '56, 189, 248',
+    tails: ['167, 139, 250', '56, 189, 248', '96, 165, 250'],
+    nebulaA: 'radial-gradient(circle, rgba(124, 58, 237, 0.36) 0%, rgba(124, 58, 237, 0.09) 46%, transparent 72%)',
+    nebulaB: 'radial-gradient(circle, rgba(37, 99, 235, 0.32) 0%, rgba(56, 189, 248, 0.09) 46%, transparent 74%)',
+    nebulaC: 'radial-gradient(circle, rgba(109, 40, 217, 0.28) 0%, rgba(37, 99, 235, 0.14) 46%, transparent 75%)',
+    grid: 'linear-gradient(rgba(124, 58, 237, 0.28) 1px, transparent 1px), linear-gradient(90deg, rgba(37, 99, 235, 0.28) 1px, transparent 1px)',
+  },
+  supernova: {
+    bg: '#0a0505',
+    vignette: 'rgba(10, 5, 5,',
+    stars: ['255, 247, 237', '254, 215, 170', '252, 165, 165', '253, 186, 116', '254, 240, 138'],
+    bokeh: ['220, 38, 38', '234, 88, 12', '245, 158, 11'],
+    halo: 'rgba(251, 146, 60, 0.14)',
+    line: '251, 146, 60',
+    cross: '251, 191, 36',
+    tails: ['248, 113, 113', '251, 146, 60', '253, 224, 71'],
+    nebulaA: 'radial-gradient(circle, rgba(220, 38, 38, 0.36) 0%, rgba(234, 88, 12, 0.1) 46%, transparent 72%)',
+    nebulaB: 'radial-gradient(circle, rgba(234, 88, 12, 0.32) 0%, rgba(245, 158, 11, 0.12) 46%, transparent 74%)',
+    nebulaC: 'radial-gradient(circle, rgba(185, 28, 28, 0.28) 0%, rgba(251, 191, 36, 0.14) 46%, transparent 75%)',
+    grid: 'linear-gradient(rgba(234, 88, 12, 0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(251, 191, 36, 0.26) 1px, transparent 1px)',
+  },
+  aurora: {
+    bg: '#03090a',
+    vignette: 'rgba(3, 9, 10,',
+    stars: ['236, 253, 245', '167, 243, 208', '165, 243, 252', '110, 231, 183', '207, 250, 254'],
+    bokeh: ['16, 185, 129', '6, 182, 212', '52, 211, 153'],
+    halo: 'rgba(52, 211, 153, 0.14)',
+    line: '52, 211, 153',
+    cross: '34, 211, 238',
+    tails: ['52, 211, 153', '34, 211, 238', '167, 243, 208'],
+    nebulaA: 'radial-gradient(circle, rgba(16, 185, 129, 0.32) 0%, rgba(6, 182, 212, 0.09) 46%, transparent 72%)',
+    nebulaB: 'radial-gradient(circle, rgba(6, 182, 212, 0.3) 0%, rgba(52, 211, 153, 0.09) 46%, transparent 74%)',
+    nebulaC: 'radial-gradient(circle, rgba(5, 150, 105, 0.26) 0%, rgba(8, 145, 178, 0.12) 46%, transparent 75%)',
+    grid: 'linear-gradient(rgba(16, 185, 129, 0.28) 1px, transparent 1px), linear-gradient(90deg, rgba(6, 182, 212, 0.25) 1px, transparent 1px)',
+  },
+  quartz: {
+    bg: '#060910',
+    vignette: 'rgba(6, 9, 16,',
+    stars: ['248, 250, 252', '226, 232, 240', '186, 230, 253', '203, 213, 225', '224, 242, 254'],
+    bokeh: ['148, 163, 184', '56, 189, 248', '203, 213, 225'],
+    halo: 'rgba(186, 230, 253, 0.14)',
+    line: '203, 213, 225',
+    cross: '125, 211, 252',
+    tails: ['226, 232, 240', '125, 211, 252', '148, 163, 184'],
+    nebulaA: 'radial-gradient(circle, rgba(148, 163, 184, 0.26) 0%, rgba(56, 189, 248, 0.08) 46%, transparent 72%)',
+    nebulaB: 'radial-gradient(circle, rgba(56, 189, 248, 0.24) 0%, rgba(226, 232, 240, 0.08) 46%, transparent 74%)',
+    nebulaC: 'radial-gradient(circle, rgba(100, 116, 139, 0.24) 0%, rgba(125, 211, 252, 0.1) 46%, transparent 75%)',
+    grid: 'linear-gradient(rgba(148, 163, 184, 0.26) 1px, transparent 1px), linear-gradient(90deg, rgba(125, 211, 252, 0.22) 1px, transparent 1px)',
+  },
+} as const;
 
 function createStars(count: number, width: number, height: number): Star[] {
   return Array.from({ length: count }, () => {
@@ -208,7 +251,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
       lastTime = now;
 
       const current = settingsRef.current;
-      const isNova = current.themeMode === 'supernova';
+      const palette = THEME_PALETTES[current.themeMode] ?? THEME_PALETTES['deep-space'];
       const isAnimating = current.motionEnabled && !prefersReduced;
       const glowFactor = current.glowIntensity / 75;
       if (isAnimating) {
@@ -241,10 +284,8 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
 
       ctx.clearRect(0, 0, width, height);
 
-      const starPalette = isNova ? SUPERNOVA_STARS : DEEP_SPACE_STARS;
-      const bokehColors = isNova
-        ? ['220, 38, 38', '234, 88, 12', '245, 158, 11']
-        : ['124, 58, 237', '37, 99, 235', '56, 189, 248'];
+      const starPalette = palette.stars;
+      const bokehColors = palette.bokeh;
 
       // 1. Drifting bokeh dust
       const nebulaBoost = current.nebulaIntensity / 100;
@@ -360,10 +401,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
       // 12. Subtle Black Hole halo + exact nearest-4 Constellation lines
       if (cursorActive && warp < 0.25) {
         const bhGlow = ctx.createRadialGradient(mx, my, 2, mx, my, 52);
-        bhGlow.addColorStop(
-          0,
-          isNova ? 'rgba(251, 146, 60, 0.14)' : 'rgba(139, 92, 246, 0.14)'
-        );
+        bhGlow.addColorStop(0, palette.halo);
         bhGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = bhGlow;
         ctx.beginPath();
@@ -371,8 +409,8 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
         ctx.fill();
 
         const closest = nearestCandidates.sort((a, b) => a.dist - b.dist).slice(0, 4);
-        const lineRgb = isNova ? '251, 146, 60' : '167, 139, 250';
-        const crossRgb = isNova ? '251, 191, 36' : '56, 189, 248';
+        const lineRgb = palette.line;
+        const crossRgb = palette.cross;
         ctx.lineWidth = 0.85;
 
         for (let i = 0; i < closest.length; i++) {
@@ -406,9 +444,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
           meteorCooldown = 8 + Math.random() * 2;
         }
 
-        const tailPalette = isNova
-          ? ['248, 113, 113', '251, 146, 60', '253, 224, 71']
-          : ['167, 139, 250', '56, 189, 248', '96, 165, 250'];
+        const tailPalette = palette.tails;
 
         for (let i = meteors.length - 1; i >= 0; i--) {
           const m = meteors[i];
@@ -464,12 +500,12 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
   }, []);
 
   const nebulaFactor = settings.nebulaIntensity / 100;
-  const isNova = settings.themeMode === 'supernova';
+  const activePalette = THEME_PALETTES[settings.themeMode] ?? THEME_PALETTES['deep-space'];
 
   return (
     <div
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden transition-colors duration-700"
-      style={{ backgroundColor: isNova ? '#0a0505' : '#05060a' }}
+      style={{ backgroundColor: activePalette.bg }}
       aria-hidden="true"
     >
       {/* Parallax Nebula Cloud A */}
@@ -482,9 +518,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
             settings.motionEnabled ? 'animate-nebula-a' : ''
           }`}
           style={{
-            background: isNova
-              ? 'radial-gradient(circle, rgba(220, 38, 38, 0.36) 0%, rgba(234, 88, 12, 0.1) 46%, transparent 72%)'
-              : 'radial-gradient(circle, rgba(124, 58, 237, 0.36) 0%, rgba(124, 58, 237, 0.09) 46%, transparent 72%)',
+            background: activePalette.nebulaA,
             opacity: nebulaFactor * 0.95,
           }}
         />
@@ -500,9 +534,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
             settings.motionEnabled ? 'animate-nebula-b' : ''
           }`}
           style={{
-            background: isNova
-              ? 'radial-gradient(circle, rgba(234, 88, 12, 0.32) 0%, rgba(245, 158, 11, 0.12) 46%, transparent 74%)'
-              : 'radial-gradient(circle, rgba(37, 99, 235, 0.32) 0%, rgba(56, 189, 248, 0.09) 46%, transparent 74%)',
+            background: activePalette.nebulaB,
             opacity: nebulaFactor * 0.9,
           }}
         />
@@ -518,9 +550,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
             settings.motionEnabled ? 'animate-nebula-c' : ''
           }`}
           style={{
-            background: isNova
-              ? 'radial-gradient(circle, rgba(185, 28, 28, 0.28) 0%, rgba(251, 191, 36, 0.14) 46%, transparent 75%)'
-              : 'radial-gradient(circle, rgba(109, 40, 217, 0.28) 0%, rgba(37, 99, 235, 0.14) 46%, transparent 75%)',
+            background: activePalette.nebulaC,
             opacity: nebulaFactor * 0.78,
           }}
         />
@@ -534,9 +564,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
         <div
           className={`h-[200%] w-full ${settings.motionEnabled ? 'cosmic-grid-plane' : ''}`}
           style={{
-            backgroundImage: isNova
-              ? 'linear-gradient(rgba(234, 88, 12, 0.3) 1px, transparent 1px), linear-gradient(90deg, rgba(251, 191, 36, 0.26) 1px, transparent 1px)'
-              : 'linear-gradient(rgba(124, 58, 237, 0.28) 1px, transparent 1px), linear-gradient(90deg, rgba(37, 99, 235, 0.28) 1px, transparent 1px)',
+            backgroundImage: activePalette.grid,
           }}
         />
       </div>
@@ -548,9 +576,7 @@ export function SpaceBackground({ settings, warpSignal }: SpaceBackgroundProps) 
       <div
         className="absolute inset-0"
         style={{
-          background: isNova
-            ? 'radial-gradient(circle at 50% 35%, transparent 0%, rgba(10, 5, 5, 0.36) 72%, rgba(10, 5, 5, 0.8) 100%)'
-            : 'radial-gradient(circle at 50% 35%, transparent 0%, rgba(5, 6, 10, 0.36) 72%, rgba(5, 6, 10, 0.78) 100%)',
+          background: `radial-gradient(circle at 50% 35%, transparent 0%, ${activePalette.vignette} 0.36) 72%, ${activePalette.vignette} 0.8) 100%)`,
         }}
       />
     </div>
