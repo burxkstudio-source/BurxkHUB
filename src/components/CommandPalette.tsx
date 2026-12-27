@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  ArrowLeftRight,
   Award,
   Bot,
   Command,
@@ -8,12 +9,15 @@ import {
   Gamepad2,
   Globe,
   Lock,
+  PackageOpen,
   Palette,
   Radar,
   Rocket,
   Search,
   Sparkles,
+  Swords,
   Terminal,
+  User,
   Volume2,
   VolumeX,
   X,
@@ -62,6 +66,9 @@ interface CommandPaletteProps {
   onOpenGame: () => void;
   onOpenAssistant: () => void;
   onOpenAdmin: () => void;
+  onOpenVault: (tab?: 'capsules' | 'inventory' | 'market' | 'trade') => void;
+  onOpenArena: () => void;
+  onOpenProfile: () => void;
 }
 
 export function CommandPalette({
@@ -86,6 +93,9 @@ export function CommandPalette({
   onOpenGame,
   onOpenAssistant,
   onOpenAdmin,
+  onOpenVault,
+  onOpenArena,
+  onOpenProfile,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -228,6 +238,50 @@ export function CommandPalette({
         },
       },
       {
+        id: 'act-vault',
+        group: 'actions',
+        label: lang === 'tr' ? 'Kozmik Kapsül & Pazar (◈ BXC)' : 'Cosmic Capsule & Market (◈ BXC)',
+        hint: 'MARKET',
+        icon: PackageOpen,
+        run: () => {
+          onClose();
+          onOpenVault('capsules');
+        },
+      },
+      {
+        id: 'act-trade',
+        group: 'actions',
+        label: lang === 'tr' ? 'BURXK Trade (Kullanıcılar Arası Takas)' : 'BURXK Trade (Player Trading)',
+        hint: 'TRADE',
+        icon: ArrowLeftRight,
+        run: () => {
+          onClose();
+          onOpenVault('trade');
+        },
+      },
+      {
+        id: 'act-arena',
+        group: 'actions',
+        label: lang === 'tr' ? 'BURXK Arena (3D Çok Oyunculu PvP & AFK)' : 'BURXK Arena (3D Multiplayer PvP)',
+        hint: 'ARENA',
+        icon: Swords,
+        run: () => {
+          onClose();
+          onOpenArena();
+        },
+      },
+      {
+        id: 'act-profile',
+        group: 'actions',
+        label: lang === 'tr' ? 'BURXK Hesap & Profil' : 'BURXK Account & Profile',
+        hint: 'PROFILE',
+        icon: User,
+        run: () => {
+          onClose();
+          onOpenProfile();
+        },
+      },
+      {
         id: 'act-admin',
         group: 'actions',
         label: t.footer.admin,
@@ -240,18 +294,30 @@ export function CommandPalette({
       },
     ];
 
-    const themeList: CosmicThemeMode[] = ['deep-space', 'supernova', 'aurora', 'quartz'];
-    const themeItems: PaletteItem[] = themeList.map((mode) => ({
-      id: `theme-${mode}`,
-      group: 'themes',
-      label: t.cosmic.themes[mode],
-      hint: themeMode === mode ? '●' : mode,
-      icon: Palette,
-      run: () => {
-        onSetTheme(mode);
-        onClose();
+    const themeItems: PaletteItem[] = [
+      {
+        id: 'theme-deep-space',
+        group: 'themes',
+        label: `${t.cosmic.themes['deep-space']} (${lang === 'tr' ? 'Varsayılan' : 'Default'})`,
+        hint: themeMode === 'deep-space' ? '●' : 'deep-space',
+        icon: Palette,
+        run: () => {
+          onSetTheme('deep-space');
+          onClose();
+        },
       },
-    }));
+      {
+        id: 'theme-open-market',
+        group: 'themes',
+        label: lang === 'tr' ? 'Özel Temalar İçin Pazaryeri (24 Tema)' : 'Open Marketplace for 24 Themes',
+        hint: 'MARKET',
+        icon: PackageOpen,
+        run: () => {
+          onClose();
+          onOpenVault('market');
+        },
+      },
+    ];
 
     return [...actionItems, ...projectItems, ...themeItems];
   }, [
@@ -274,6 +340,9 @@ export function CommandPalette({
     onOpenGame,
     onOpenAssistant,
     onOpenAdmin,
+    onOpenVault,
+    onOpenArena,
+    onOpenProfile,
   ]);
 
   const filtered = useMemo(() => {

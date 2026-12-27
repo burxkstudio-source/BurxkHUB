@@ -2,17 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Eye,
-  Flame,
   Music,
   Orbit,
   Pause,
   Play,
   RotateCcw,
+  ShoppingBag,
   Sliders,
-  Sparkles,
   Volume2,
   VolumeX,
-  Wind,
   X,
 } from 'lucide-react';
 import {
@@ -20,7 +18,6 @@ import {
   COSMIC_PRESETS,
   DEFAULT_COSMIC_SETTINGS,
   type CosmicSettings,
-  type CosmicThemeMode,
   type Language,
 } from '../data/content';
 import type { AudioSettings } from '../utils/soundEngine';
@@ -34,34 +31,8 @@ interface CosmicControlProps {
   onAudioChange: (next: AudioSettings) => void;
   onToggleHud: () => void;
   onEnterZen: () => void;
+  onOpenMarketplace?: () => void;
 }
-
-const THEME_OPTIONS: Array<{
-  id: CosmicThemeMode;
-  icon: typeof Orbit;
-  activeClass: string;
-}> = [
-  {
-    id: 'deep-space',
-    icon: Orbit,
-    activeClass: 'bg-gradient-to-r from-violet-600/90 to-blue-600/90 text-white shadow-sm',
-  },
-  {
-    id: 'supernova',
-    icon: Flame,
-    activeClass: 'bg-gradient-to-r from-red-600/90 to-amber-500/90 text-white shadow-sm',
-  },
-  {
-    id: 'aurora',
-    icon: Wind,
-    activeClass: 'bg-gradient-to-r from-emerald-600/90 to-cyan-500/90 text-white shadow-sm',
-  },
-  {
-    id: 'quartz',
-    icon: Sparkles,
-    activeClass: 'bg-gradient-to-r from-slate-500/90 to-sky-500/90 text-white shadow-sm',
-  },
-];
 
 export function CosmicControl({
   lang,
@@ -72,6 +43,7 @@ export function CosmicControl({
   onAudioChange,
   onToggleHud,
   onEnterZen,
+  onOpenMarketplace,
 }: CosmicControlProps) {
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -115,29 +87,37 @@ export function CosmicControl({
             </button>
           </div>
 
-          {/* 4-Theme Selector Grid */}
+          {/* Default Theme + Marketplace Redirect */}
           <div className="mb-4">
             <span className="mb-1.5 block font-mono text-[10.5px] text-slate-400 uppercase">
               {t.themeLabel}
             </span>
-            <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] p-1">
-              {THEME_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                const active = settings.themeMode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onChange({ ...settings, themeMode: opt.id })}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap ${
-                      active ? opt.activeClass : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{t.themes[opt.id]}</span>
-                  </button>
-                );
-              })}
+            <div className="flex flex-col gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2">
+              <button
+                type="button"
+                onClick={() => onChange({ ...settings, themeMode: 'deep-space' })}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-all cursor-pointer ${
+                  settings.themeMode === 'deep-space'
+                    ? 'bg-gradient-to-r from-violet-600/90 to-blue-600/90 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                }`}
+              >
+                <Orbit className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{t.themes['deep-space']} ({lang === 'tr' ? 'Varsayılan' : 'Default'})</span>
+              </button>
+              {onOpenMarketplace && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenMarketplace();
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-md border border-amber-400/35 bg-amber-500/12 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 transition-colors hover:bg-amber-500/22 cursor-pointer"
+                >
+                  <ShoppingBag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{lang === 'tr' ? '24 Tema Pazaryerinde →' : '24 Themes in Marketplace →'}</span>
+                </button>
+              )}
             </div>
           </div>
 

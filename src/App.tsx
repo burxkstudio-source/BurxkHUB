@@ -16,6 +16,7 @@ import {
   QrCode,
   Rocket,
   Search,
+  ShoppingBag,
   Terminal,
   Volume2,
   VolumeX,
@@ -51,6 +52,13 @@ import { ShareModal } from './components/ShareModal';
 import { CompareModal } from './components/CompareModal';
 import { RoadmapSection } from './components/RoadmapSection';
 import { FpsHud } from './components/FpsHud';
+import { CustomCursor } from './components/CustomCursor';
+import { DataShard } from './components/DataShard';
+import { MarketplaceView } from './components/MarketplaceView';
+import { CapsuleOpener3D } from './components/CapsuleOpener3D';
+import { ProfileModal, type AuthUserProfile } from './components/ProfileModal';
+import { BurxkArenaModal } from './components/BurxkArenaModal';
+import { HadithBanner } from './components/HadithBanner';
 import {
   AuroraCursorField,
   HorizonDivider,
@@ -77,6 +85,34 @@ import {
   type AchievementId,
   type AchievementState,
 } from './utils/achievements';
+import {
+  BURXK_PREMIUM_ITEM_IDS,
+  BURXK_PREMIUM_PRICE,
+  CAPSULE_PRICES,
+  COSMETIC_ITEMS,
+  DAILY_MISSIONS,
+  DATA_SHARDS,
+  getCosmeticById,
+  getMarketQuote,
+  getThemeMetaByMode,
+  rollCapsuleReward,
+  type CapsuleReward,
+  type CosmeticCategory,
+  type CosmeticItem,
+} from './data/cosmetics';
+import {
+  DAILY_CAPSULE_COOLDOWN_MS,
+  addInventoryItem,
+  equipVaultItem,
+  getEquippedValues,
+  loadVault,
+  normalizeVault,
+  removeInventoryItem,
+  saveVault,
+  type CapsuleType,
+  type MissionId,
+  type VaultState,
+} from './utils/vaultStore';
 
 function GitHubIcon({ className = 'h-4 w-4' }: { className?: string }) {
   return (
@@ -93,11 +129,27 @@ function GitHubIcon({ className = 'h-4 w-4' }: { className?: string }) {
 
 type CategoryFilter = ProjectCategory | 'favorites';
 type SortMode = 'featured' | 'name' | 'latest' | 'favorites';
+type MarketViewTab = 'all' | CosmeticCategory | 'capsules' | 'inventory' | 'trade';
 
 const STORAGE_LANG_KEY = 'burxk_lang';
 const STORAGE_COSMIC_KEY = 'burxk_cosmic_settings';
 const STORAGE_FAV_KEY = 'burxk_favorites_v1';
 const STORAGE_VOTED_KEY = 'burxk_roadmap_votes_v1';
+const STORAGE_DEVICE_TOKEN_KEY = 'burxk_device_token_v1';
+
+function getOrCreateDeviceToken(): string {
+  try {
+    const existing = localStorage.getItem(STORAGE_DEVICE_TOKEN_KEY);
+    if (existing && existing.length >= 24) return existing;
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(STORAGE_DEVICE_TOKEN_KEY, token);
+    return token;
+  } catch {
+    return `dev_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  }
+}
 
 const FALLBACK_STORE: StorePayload = {
   projects: PROJECTS,
@@ -136,7 +188,9 @@ function loadInitialCosmic(): CosmicSettings {
     const saved = localStorage.getItem(STORAGE_COSMIC_KEY);
     if (saved) {
       const parsed = JSON.parse(saved) as Partial<CosmicSettings>;
-      const validThemes: CosmicThemeMode[] = ['deep-space', 'supernova', 'aurora', 'quartz'];
+      const validThemes = COSMETIC_ITEMS.filter((i) => i.category === 'theme').map(
+        (i) => i.value as CosmicThemeMode
+      );
       return {
         starDensity:
           typeof parsed.starDensity === 'number'
@@ -207,6 +261,28 @@ export default function App() {
   const [cosmicSettings, setCosmicSettings] = useState<CosmicSettings>(loadInitialCosmic);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(loadAudioSettings);
   const [achievements, setAchievements] = useState<AchievementState>(loadAchievements);
+  const [vault, setVault] = useState<VaultState>(loadVault);
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
+  const [arenaOpen, setArenaOpen] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return window.location.hash === '#arena' || params.get('embed') === 'arena';
+    } catch {
+      return false;
+    }
+  });
+  const [marketplaceTab, setMarketplaceTab] = useState<MarketViewTab>('all');
+  const [previewThemeId, setPreviewThemeId] = useState<CosmicThemeMode | null>(null);
+  const [previewSecondsLeft, setPreviewSecondsLeft] = useState(0);
+  const [capsuleLaunch, setCapsuleLaunch] = useState<{
+    tier: 'standard' | 'elite';
+    label: string;
+    reward: CapsuleReward;
+  } | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [deviceToken] = useState<string>(() => getOrCreateDeviceToken());
   const [store, setStore] = useState<StorePayload>(FALLBACK_STORE);
 
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
@@ -247,20 +323,59 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
   const changelogRef = useRef<HTMLDivElement | null>(null);
   const deepLinkHandledRef = useRef(false);
+  const skipNextCloudSyncRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
 
   const t = COPY[lang];
+  const equipped = useMemo(() => getEquippedValues(vault), [vault]);
+  const effectiveThemeMode: CosmicThemeMode = previewThemeId ?? equipped.themeMode;
+  const activeThemeMeta = useMemo(
+    () => getThemeMetaByMode(effectiveThemeMode),
+    [effectiveThemeMode]
+  );
+  const activeObject3dMeta = useMemo(
+    () =>
+      getCosmeticById(`obj-${equipped.object3d}`) ??
+      COSMETIC_ITEMS.find((i) => i.category === 'object3d' && i.value === equipped.object3d),
+    [equipped.object3d]
+  );
+  const previewThemeMeta = useMemo(
+    () => (previewThemeId ? getThemeMetaByMode(previewThemeId) : null),
+    [previewThemeId]
+  );
   const glowStrength = cosmicSettings.glowIntensity / 75;
-  const isNova = cosmicSettings.themeMode === 'supernova';
-  const isAurora = cosmicSettings.themeMode === 'aurora';
-  const isQuartz = cosmicSettings.themeMode === 'quartz';
+  const heroTitleStyle = useMemo(
+    () =>
+      activeThemeMeta.isLight
+        ? {
+            backgroundImage: `linear-gradient(110deg, #0f172a 0%, #1e293b 48%, ${activeThemeMeta.accent} 100%)`,
+          }
+        : {
+            backgroundImage: `linear-gradient(110deg, #f8fafc 0%, ${activeThemeMeta.secondaryAccent} 50%, ${activeThemeMeta.accent} 100%)`,
+          },
+    [activeThemeMeta]
+  );
 
-  const heroTitleGradient = isNova
-    ? 'from-amber-50 via-orange-200 to-red-300'
-    : isAurora
-    ? 'from-emerald-50 via-cyan-200 to-teal-300'
-    : isQuartz
-    ? 'from-white via-sky-100 to-slate-300'
-    : 'from-white via-violet-100 to-blue-200';
+  // Sync active theme & surface style onto document root so portals/scrollbars follow too
+  useEffect(() => {
+    document.documentElement.dataset.cosmicTheme = effectiveThemeMode;
+    document.documentElement.dataset.surface = activeThemeMeta.surfaceStyle ?? 'glass';
+  }, [effectiveThemeMode, activeThemeMeta.surfaceStyle]);
+
+  // 10-second full-site live theme preview countdown
+  useEffect(() => {
+    if (!previewThemeId) return;
+    const timer = window.setInterval(() => {
+      setPreviewSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setPreviewThemeId(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [previewThemeId]);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current) {
@@ -286,6 +401,493 @@ export default function App() {
     },
     [lang, showToast]
   );
+
+  // Persist vault state locally
+  useEffect(() => {
+    saveVault(vault);
+  }, [vault]);
+
+  const handleCompleteMission = useCallback(
+    (missionId: MissionId) => {
+      setVault((prev) => {
+        if (prev.missionsCompleted.includes(missionId)) return prev;
+        soundEngine.playAchievement();
+        showToast(
+          lang === 'tr'
+            ? 'Görev tamamlandı! Ödülünü Pazaryeri → Kapsüller sekmesinden alabilirsin.'
+            : 'Mission complete! Claim your reward in Marketplace → Capsules.'
+        );
+        return {
+          ...prev,
+          missionsCompleted: [...prev.missionsCompleted, missionId],
+          updatedAt: Date.now(),
+        };
+      });
+    },
+    [lang, showToast]
+  );
+
+  const handleCollectShard = useCallback(
+    (shardId: string): boolean => {
+      let foundNew = false;
+      setVault((prev) => {
+        if (prev.shardsFound.includes(shardId)) return prev;
+        foundNew = true;
+        const nextShards = [...prev.shardsFound, shardId];
+        let next: VaultState = {
+          ...prev,
+          bxc: prev.bxc + 20,
+          shardsFound: nextShards,
+          updatedAt: Date.now(),
+        };
+
+        if (nextShards.length >= DATA_SHARDS.length && !next.inventory['theme-obsidian-gold']) {
+          next = addInventoryItem(next, 'theme-obsidian-gold');
+          soundEngine.playReveal('mythic');
+          showToast(
+            lang === 'tr'
+              ? '7/7 Veri Parçacığı! Efsanevi "Obsidyen Altın" teması açıldı!'
+              : '7/7 Data Shards! Mythic "Obsidian Gold" theme unlocked!'
+          );
+        } else {
+          soundEngine.playCrystal();
+          showToast(
+            lang === 'tr'
+              ? `Veri Parçacığı (${nextShards.length}/${DATA_SHARDS.length}) · +20 BXC!`
+              : `Data Shard (${nextShards.length}/${DATA_SHARDS.length}) · +20 BXC!`
+          );
+        }
+        return next;
+      });
+      return foundNew;
+    },
+    [lang, showToast]
+  );
+
+  const handleEquipItem = useCallback(
+    (item: CosmeticItem) => {
+      setVault((prev) => equipVaultItem(prev, item.id));
+      if (item.category === 'theme') {
+        setPreviewThemeId(null);
+        setPreviewSecondsLeft(0);
+        const mode = item.value as CosmicThemeMode;
+        setCosmicSettings((prev) => ({ ...prev, themeMode: mode }));
+        setAchievements((prev) => {
+          const res = recordThemeVisit(prev, mode);
+          if (res.newlyUnlocked) {
+            soundEngine.playAchievement();
+            const meta = COPY[lang].achievements.items.theme;
+            showToast(`${COPY[lang].achievements.unlockedToast}: ${meta.title}`);
+          }
+          return res.state;
+        });
+      }
+      soundEngine.playClick();
+      showToast(
+        lang === 'tr'
+          ? `${item.name.tr} kuşanıldı!`
+          : `Equipped ${item.name.en}!`
+      );
+    },
+    [lang, showToast]
+  );
+
+  const handleOpenMarketplace = useCallback((tab: MarketViewTab | 'market' = 'all') => {
+    soundEngine.playModal();
+    setPreviewThemeId(null);
+    setPreviewSecondsLeft(0);
+    setMarketplaceTab(tab === 'market' ? 'all' : tab);
+    setMarketplaceOpen(true);
+  }, []);
+
+  const handleOpenArena = useCallback(() => {
+    soundEngine.playWarp();
+    setMarketplaceOpen(false);
+    setPaletteOpen(false);
+    setTerminalOpen(false);
+    setArenaOpen(true);
+  }, []);
+
+  const handleBuyItem = useCallback(
+    (item: CosmeticItem, price: number) => {
+      if ((vault.inventory[item.id] ?? 0) > 0) {
+        handleEquipItem(item);
+        return;
+      }
+      if (vault.bxc < price) {
+        showToast(
+          lang === 'tr'
+            ? `Yetersiz bakiye! ${price.toLocaleString()} BXC gerekli.`
+            : `Insufficient balance! ${price.toLocaleString()} BXC needed.`
+        );
+        return;
+      }
+      setVault((prev) => {
+        if (prev.bxc < price) return prev;
+        let next = addInventoryItem({ ...prev, bxc: prev.bxc - price }, item.id);
+        next = equipVaultItem(next, item.id);
+        return next;
+      });
+      if (item.category === 'theme') {
+        setPreviewThemeId(null);
+        setPreviewSecondsLeft(0);
+        setCosmicSettings((prev) => ({ ...prev, themeMode: item.value as CosmicThemeMode }));
+        setAchievements((prev) => {
+          const res = recordThemeVisit(prev, item.value as CosmicThemeMode);
+          return res.state;
+        });
+      }
+      soundEngine.playCoin();
+      if (item.category === 'object3d') {
+        showToast(
+          lang === 'tr'
+            ? `Gizem çözüldü: "${item.name.tr}" Hero ve 3D Lab'da aktif!`
+            : `Mystery unlocked: "${item.name.en}" is now active in Hero & 3D Lab!`
+        );
+      } else {
+        showToast(
+          lang === 'tr'
+            ? `${item.name.tr} satın alındı ve kuşanıldı (-◈${price.toLocaleString()})`
+            : `Purchased & equipped ${item.name.en} (-◈${price.toLocaleString()})`
+        );
+      }
+    },
+    [vault.bxc, vault.inventory, handleEquipItem, lang, showToast]
+  );
+
+  const handleBuyPremium = useCallback(() => {
+    if (vault.premiumUnlocked) return;
+    if (vault.bxc < BURXK_PREMIUM_PRICE) {
+      showToast(
+        lang === 'tr'
+          ? `BURXK Premium için ${BURXK_PREMIUM_PRICE.toLocaleString()} BXC gerekli.`
+          : `${BURXK_PREMIUM_PRICE.toLocaleString()} BXC required for BURXK Premium.`
+      );
+      return;
+    }
+    setVault((prev) => {
+      if (prev.premiumUnlocked || prev.bxc < BURXK_PREMIUM_PRICE) return prev;
+      let next: VaultState = {
+        ...prev,
+        bxc: prev.bxc - BURXK_PREMIUM_PRICE,
+        premiumUnlocked: true,
+        updatedAt: Date.now(),
+      };
+      for (const id of BURXK_PREMIUM_ITEM_IDS) {
+        next = addInventoryItem(next, id);
+        next = equipVaultItem(next, id);
+      }
+      return next;
+    });
+    setPreviewThemeId(null);
+    setPreviewSecondsLeft(0);
+    setCosmicSettings((prev) => ({ ...prev, themeMode: 'burxk-obsidian' }));
+    soundEngine.playReveal('mythic');
+    showToast(
+      lang === 'tr'
+        ? 'BURXK Premium açıldı! 4 özel efekt envanterine eklendi ve kuşanıldı!'
+        : 'BURXK Premium unlocked! All 4 exclusives added and equipped!'
+    );
+  }, [vault.bxc, vault.premiumUnlocked, lang, showToast]);
+
+  const handleSellItem = useCallback(
+    (item: CosmeticItem, sellPrice: number) => {
+      const qty = vault.inventory[item.id] ?? 0;
+      if (qty <= 0 || item.isDefault) return;
+      setVault((prev) => {
+        const currentQty = prev.inventory[item.id] ?? 0;
+        if (currentQty <= 0) return prev;
+        const next = removeInventoryItem(prev, item.id);
+        return {
+          ...next,
+          bxc: next.bxc + sellPrice,
+          updatedAt: Date.now(),
+        };
+      });
+      if (item.category === 'theme' && equipped.themeMode === item.value) {
+        setCosmicSettings((prev) => ({ ...prev, themeMode: 'deep-space' }));
+      }
+      soundEngine.playCoin();
+      showToast(
+        lang === 'tr'
+          ? `${item.name.tr} satıldı (+◈${sellPrice.toLocaleString()})`
+          : `Sold ${item.name.en} (+◈${sellPrice.toLocaleString()})`
+      );
+    },
+    [vault.inventory, equipped.themeMode, lang, showToast]
+  );
+
+  const handlePreviewTheme = useCallback(
+    (themeMode: CosmicThemeMode) => {
+      const meta = getThemeMetaByMode(themeMode);
+      soundEngine.playClick();
+      setMarketplaceOpen(false);
+      setPreviewThemeId(themeMode);
+      setPreviewSecondsLeft(10);
+      showToast(
+        lang === 'tr'
+          ? `${meta.name.tr} 10 saniye canlı önizlemede!`
+          : `Previewing ${meta.name.en} live for 10 seconds!`
+      );
+    },
+    [lang, showToast]
+  );
+
+  const handleBuyPreviewedTheme = useCallback(() => {
+    if (!previewThemeId) return;
+    const item = getThemeMetaByMode(previewThemeId);
+    const quote = getMarketQuote(item);
+    if ((vault.inventory[item.id] ?? 0) > 0) {
+      handleEquipItem(item);
+      return;
+    }
+    if (vault.bxc < quote.price) {
+      setPreviewThemeId(null);
+      setPreviewSecondsLeft(0);
+      setMarketplaceTab('theme');
+      setMarketplaceOpen(true);
+      showToast(
+        lang === 'tr'
+          ? `Yetersiz bakiye! ${quote.price.toLocaleString()} BXC gerekli.`
+          : `Insufficient balance! ${quote.price.toLocaleString()} BXC needed.`
+      );
+      return;
+    }
+    handleBuyItem(item, quote.price);
+  }, [previewThemeId, vault.bxc, vault.inventory, handleBuyItem, handleEquipItem, lang, showToast]);
+
+  const handleBuySingularityCapsule = useCallback(() => {
+    const price = CAPSULE_PRICES.singularity;
+    if (vault.bxc < price) {
+      showToast(
+        lang === 'tr'
+          ? `Yetersiz bakiye! ${price} BXC gerekli.`
+          : `Insufficient balance! ${price} BXC needed.`
+      );
+      return;
+    }
+    setVault((prev) =>
+      prev.bxc < price
+        ? prev
+        : {
+            ...prev,
+            bxc: prev.bxc - price,
+            capsules: {
+              ...prev.capsules,
+              singularity: prev.capsules.singularity + 1,
+            },
+            updatedAt: Date.now(),
+          }
+    );
+    soundEngine.playCoin();
+    showToast(
+      lang === 'tr'
+        ? '1x Galaktik Elit Kapsül envantere eklendi!'
+        : '1x Galactic Elite Capsule added!'
+    );
+  }, [vault.bxc, lang, showToast]);
+
+  const handleOpenCapsule = useCallback(
+    (type: CapsuleType) => {
+      const now = Date.now();
+      if (type === 'daily') {
+        const last = vault.lastDailyClaimAt ?? 0;
+        if (now - last < DAILY_CAPSULE_COOLDOWN_MS) {
+          showToast(
+            lang === 'tr'
+              ? 'Günlük kapsül henüz hazır değil.'
+              : 'Daily capsule is not ready yet.'
+          );
+          return;
+        }
+      } else if (vault.capsules[type] <= 0) {
+        showToast(
+          lang === 'tr'
+            ? 'Bu kapsülden kalmadı.'
+            : 'No capsules of this type left.'
+        );
+        return;
+      }
+
+      const tier: 'standard' | 'elite' = type === 'singularity' ? 'elite' : 'standard';
+      const reward = rollCapsuleReward(tier);
+      const labelMap: Record<CapsuleType, Record<Language, string>> = {
+        welcome: { tr: 'Hoş Geldin Kapsülü', en: 'Welcome Capsule' },
+        daily: { tr: 'Günlük Kozmik Kapsül', en: 'Daily Cosmic Capsule' },
+        mission: { tr: 'Görev & Keşif Kapsülü', en: 'Mission & Shard Capsule' },
+        singularity: { tr: 'Galaktik Elit Kapsül', en: 'Galactic Elite Capsule' },
+      };
+
+      setVault((prev) => {
+        let next: VaultState = {
+          ...prev,
+          lastDailyClaimAt: type === 'daily' ? now : prev.lastDailyClaimAt,
+          capsules:
+            type === 'daily'
+              ? prev.capsules
+              : {
+                  ...prev.capsules,
+                  [type]: Math.max(0, prev.capsules[type] - 1),
+                },
+          updatedAt: now,
+        };
+        if (reward.kind === 'coins') {
+          next = { ...next, bxc: next.bxc + reward.amount };
+        } else {
+          next = addInventoryItem(next, reward.item.id);
+        }
+        return next;
+      });
+
+      setCapsuleLaunch({
+        tier,
+        label: labelMap[type][lang],
+        reward,
+      });
+    },
+    [vault.lastDailyClaimAt, vault.capsules, lang, showToast]
+  );
+
+  const handleClaimMission = useCallback(
+    (missionId: MissionId) => {
+      const def = DAILY_MISSIONS.find((m) => m.id === missionId);
+      if (!def) return;
+      if (
+        !vault.missionsCompleted.includes(missionId) ||
+        vault.missionsClaimed.includes(missionId)
+      ) {
+        return;
+      }
+      setVault((prev) => ({
+        ...prev,
+        bxc: prev.bxc + def.rewardBxc,
+        capsules: {
+          ...prev.capsules,
+          mission: prev.capsules.mission + def.rewardCapsules,
+        },
+        missionsClaimed: [...prev.missionsClaimed, missionId],
+        updatedAt: Date.now(),
+      }));
+      soundEngine.playCoin();
+      showToast(
+        lang === 'tr'
+          ? `Görev ödülü: +◈${def.rewardBxc} & +${def.rewardCapsules} Kapsül!`
+          : `Mission reward: +◈${def.rewardBxc} & +${def.rewardCapsules} Capsule!`
+      );
+    },
+    [vault.missionsCompleted, vault.missionsClaimed, lang, showToast]
+  );
+
+  const handleAuthSuccess = useCallback(
+    (token: string, user: AuthUserProfile, mergeVault = true) => {
+      setAuthToken(token);
+      setAuthUser(user);
+      if (mergeVault && user.vault) {
+        const cloudVault = normalizeVault(user.vault);
+        setVault((local) => {
+          if (cloudVault.updatedAt >= local.updatedAt) {
+            skipNextCloudSyncRef.current = true;
+            return cloudVault;
+          }
+          return local;
+        });
+      }
+      soundEngine.playAchievement();
+      showToast(
+        lang === 'tr' ? `Hoş geldin, @${user.username}!` : `Welcome back, @${user.username}!`
+      );
+    },
+    [lang, showToast]
+  );
+
+  // Restore permanent HttpOnly cookie session on page load until explicit logout
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { user?: AuthUserProfile } | null) => {
+        if (cancelled || !data?.user) return;
+        setAuthUser(data.user);
+        if (data.user.vault) {
+          const cloudVault = normalizeVault(data.user.vault);
+          setVault((local) => {
+            if (cloudVault.updatedAt >= local.updatedAt) {
+              skipNextCloudSyncRef.current = true;
+              return cloudVault;
+            }
+            return local;
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-Requested-With': 'fetch',
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      },
+    }).catch(() => {});
+    setAuthToken(null);
+    setAuthUser(null);
+    showToast(lang === 'tr' ? 'Hesaptan çıkış yapıldı.' : 'Signed out.');
+  }, [authToken, lang, showToast]);
+
+  const handleSyncVaultCloud = useCallback(async (): Promise<boolean> => {
+    if (!authUser && !authToken) return false;
+    try {
+      const res = await fetch('/api/auth/sync', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'fetch',
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({ vault }),
+      });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { user?: AuthUserProfile };
+      if (data.user) setAuthUser(data.user);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [authUser, authToken, vault]);
+
+  const handleVaultAdoptedFromTrade = useCallback((rawVault: Record<string, unknown>) => {
+    skipNextCloudSyncRef.current = true;
+    const normalized = normalizeVault(rawVault);
+    setVault(normalized);
+    const nextEquipped = getEquippedValues(normalized);
+    setCosmicSettings((prev) =>
+      prev.themeMode === nextEquipped.themeMode
+        ? prev
+        : { ...prev, themeMode: nextEquipped.themeMode }
+    );
+  }, []);
+
+  // Automatically sync vault changes to cloud (debounced) so trade inventory stays fresh
+  useEffect(() => {
+    if (!authUser && !authToken) return;
+    if (skipNextCloudSyncRef.current) {
+      skipNextCloudSyncRef.current = false;
+      return;
+    }
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      void handleSyncVaultCloud();
+    }, 1200);
+    return () => {
+      if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    };
+  }, [vault, authUser, authToken, handleSyncVaultCloud]);
 
   // Sync audio engine settings & unlock on first user interaction
   useEffect(() => {
@@ -476,9 +1078,16 @@ export default function App() {
 
   const handleSetTheme = useCallback(
     (theme: CosmicThemeMode) => {
-      handleCosmicChange({ ...cosmicSettings, themeMode: theme });
+      if (theme !== 'deep-space') {
+        handleOpenMarketplace('theme');
+        return;
+      }
+      setPreviewThemeId(null);
+      setPreviewSecondsLeft(0);
+      setVault((prev) => equipVaultItem(prev, 'theme-deep-space'));
+      handleCosmicChange({ ...cosmicSettings, themeMode: 'deep-space' });
     },
-    [cosmicSettings, handleCosmicChange]
+    [cosmicSettings, handleCosmicChange, handleOpenMarketplace]
   );
 
   const handleToggleLang = useCallback(() => {
@@ -555,6 +1164,9 @@ export default function App() {
       const alreadyVoted = votedIds.includes(id);
       const direction: 'up' | 'down' = alreadyVoted ? 'down' : 'up';
       soundEngine.playVote();
+      if (direction === 'up') {
+        handleCompleteMission('vote');
+      }
 
       // Optimistic update
       const prevVoted = votedIds;
@@ -592,7 +1204,7 @@ export default function App() {
         showToast(COPY[lang].roadmap.voteError);
       }
     },
-    [votedIds, store.roadmap, lang, showToast]
+    [votedIds, store.roadmap, lang, showToast, handleCompleteMission]
   );
 
   const handleToggleAmbient = useCallback((enable?: boolean) => {
@@ -687,10 +1299,58 @@ export default function App() {
   return (
     <div
       id="top"
-      data-cosmic-theme={cosmicSettings.themeMode}
-      className="relative min-h-screen text-slate-100 transition-colors duration-700"
+      data-cosmic-theme={effectiveThemeMode}
+      data-surface={activeThemeMeta.surfaceStyle ?? 'glass'}
+      className={`relative min-h-screen transition-colors duration-700 ${
+        activeThemeMeta.isLight ? 'text-slate-900' : 'text-slate-100'
+      }`}
       style={{ backgroundColor: 'var(--cosmic-bg)' }}
     >
+      {/* 10-Second Full-Site Live Theme Preview Bar */}
+      {previewThemeId && previewThemeMeta && !marketplaceOpen && (
+        <div className="fixed top-20 left-1/2 z-[80] flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 rounded-2xl border border-amber-400/45 bg-[#090d18]/92 px-4 py-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-xl animate-toast-in keep-light">
+          <Eye className="h-4 w-4 text-amber-300 shrink-0" aria-hidden="true" />
+          <span className="font-medium">
+            {lang === 'tr' ? 'Canlı Önizleme:' : 'Live Preview:'}{' '}
+            <strong className="text-white">{previewThemeMeta.name[lang]}</strong>
+            <span className="ml-2 font-mono text-amber-300 tabular-nums">
+              {previewSecondsLeft}s
+            </span>
+          </span>
+          {(vault.inventory[previewThemeMeta.id] ?? 0) === 0 ? (
+            <button
+              type="button"
+              onClick={handleBuyPreviewedTheme}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3 py-1.5 font-semibold text-white transition hover:brightness-110 cursor-pointer"
+            >
+              <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {lang === 'tr' ? 'Satın Al' : 'Buy'} · ◈
+                {getMarketQuote(previewThemeMeta).price.toLocaleString()}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => handleEquipItem(previewThemeMeta)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-white transition hover:brightness-110 cursor-pointer"
+            >
+              <span>{lang === 'tr' ? 'Kuşan' : 'Equip'}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setPreviewThemeId(null);
+              setPreviewSecondsLeft(0);
+            }}
+            className="rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 font-medium text-slate-200 transition hover:bg-white/[0.12] cursor-pointer"
+          >
+            {lang === 'tr' ? 'Vazgeç' : 'Cancel'}
+          </button>
+        </div>
+      )}
+
       {/* Arrival Warp Boot Sequence */}
       <WarpBootOverlay
         visible={bootVisible}
@@ -705,27 +1365,38 @@ export default function App() {
       {/* Aurora Cursor Ambient Field */}
       <AuroraCursorField enabled={cosmicSettings.motionEnabled} />
 
-      {/* Stardust Micro Cursor Trail */}
+      {/* Custom Desktop Cursor Overlay (auto-disabled on touch) */}
+      <CustomCursor skin={equipped.cursorSkin} />
+
+      {/* Stardust / Custom Cursor Trail Canvas (10 effects) */}
       <StardustTrailCanvas
         enabled={cosmicSettings.motionEnabled}
-        themeMode={cosmicSettings.themeMode}
+        themeMode={effectiveThemeMode}
+        trailMode={equipped.trailEffect}
       />
 
-      {/* Quantum Click Ripple Layer */}
-      <QuantumRippleLayer themeMode={cosmicSettings.themeMode} />
+      {/* Quantum Click Ripple Layer (supports Supernova double-ring) */}
+      <QuantumRippleLayer
+        themeMode={effectiveThemeMode}
+        supernovaShock={equipped.trailEffect === 'supernova-shock'}
+      />
 
       {/* Holographic System Radar Scanline */}
-      <ScanlineOverlay scanKey={scanKey} themeMode={cosmicSettings.themeMode} />
+      <ScanlineOverlay scanKey={scanKey} themeMode={effectiveThemeMode} />
 
-      {/* Animated 4-Theme Deep Space Canvas */}
-      <SpaceBackground settings={cosmicSettings} warpSignal={warpSignal} />
+      {/* Animated 24-Theme Deep Space & Procedural Engine Canvas */}
+      <SpaceBackground
+        settings={{ ...cosmicSettings, themeMode: effectiveThemeMode }}
+        warpSignal={warpSignal}
+        bgEngine={activeThemeMeta.bgEngine}
+      />
 
       {/* Toggleable FPS & Telemetry HUD */}
       <FpsHud
         visible={hudVisible}
         lang={lang}
         starDensity={cosmicSettings.starDensity}
-        themeMode={cosmicSettings.themeMode}
+        themeMode={effectiveThemeMode}
         audioActive={audioSettings.ambientEnabled || audioSettings.sfxEnabled}
         onClose={() => setHudVisible(false)}
       />
@@ -760,6 +1431,15 @@ export default function App() {
           }}
           unlockedCount={achievements.unlocked.length}
           totalBadges={ALL_ACHIEVEMENTS.length}
+          bxc={vault.bxc}
+          onOpenVault={() => handleOpenMarketplace('all')}
+          onOpenArena={handleOpenArena}
+          onOpenProfile={() => {
+            soundEngine.playModal();
+            setProfileOpen(true);
+          }}
+          userVerified={Boolean(authUser?.verified)}
+          userLoggedIn={Boolean(authUser)}
         />
 
         <main className="relative z-10">
@@ -771,10 +1451,15 @@ export default function App() {
             </div>
           )}
 
+          {/* Authenticated rotating Hadith showcase (visible only on Nur-u İlahi theme) */}
+          <HadithBanner lang={lang} visible={effectiveThemeMode === 'allah-nur'} />
+
           {/* 1. HERO SECTION */}
           <section
             className={`mx-auto max-w-6xl px-5 pb-20 sm:px-6 sm:pb-24 lg:px-8 lg:pb-28 ${
-              studioNotice ? 'pt-10 sm:pt-14 lg:pt-16' : 'pt-28 sm:pt-36 lg:pt-40'
+              studioNotice || effectiveThemeMode === 'allah-nur'
+                ? 'pt-10 sm:pt-12 lg:pt-14'
+                : 'pt-28 sm:pt-36 lg:pt-40'
             }`}
           >
             <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12">
@@ -784,7 +1469,8 @@ export default function App() {
                 </p>
 
                 <h1
-                  className={`font-display text-4xl font-bold leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:text-[3.45rem] text-balance bg-gradient-to-r bg-clip-text text-transparent animate-shimmer-text ${heroTitleGradient}`}
+                  style={heroTitleStyle}
+                  className="font-display text-4xl font-bold leading-[1.08] tracking-[-0.025em] sm:text-5xl lg:text-[3.45rem] text-balance bg-clip-text text-transparent animate-shimmer-text"
                 >
                   <ScrambleText text={store.site.heroTitle[lang] || t.hero.title} speed={22} />
                 </h1>
@@ -882,7 +1568,8 @@ export default function App() {
                     <div className="relative z-10 h-full w-full flex-1 bg-gradient-to-b from-[#070914]/90 via-[#05060a]/80 to-[#060812]">
                       <Tesseract3DCanvas
                         motionEnabled={cosmicSettings.motionEnabled}
-                        themeMode={cosmicSettings.themeMode}
+                        themeMode={effectiveThemeMode}
+                        object3d={equipped.object3d}
                       />
                     </div>
                   ) : !heroImageError ? (
@@ -906,11 +1593,22 @@ export default function App() {
                     aria-hidden="true"
                   />
 
-                  <div className="pointer-events-none absolute inset-x-5 bottom-4 z-10 flex items-center justify-between gap-3">
-                    <span className="font-mono text-[11px] text-slate-200/90">
-                      {heroMode === '3d' ? t.lab.dragHint : t.hero.prismCaption}
+                  <div className="pointer-events-none absolute inset-x-5 bottom-4 z-10 flex items-center justify-between gap-3 pr-8">
+                    <span className="font-mono text-[11px] text-slate-200/90 truncate">
+                      {heroMode === '3d'
+                        ? activeObject3dMeta
+                          ? `${activeObject3dMeta.name[lang]} · ${t.lab.dragHint}`
+                          : t.lab.dragHint
+                        : t.hero.prismCaption}
                     </span>
                   </div>
+                  <DataShard
+                    id="shard-hero"
+                    collected={vault.shardsFound.includes('shard-hero')}
+                    onCollect={handleCollectShard}
+                    lang={lang}
+                    className="absolute right-3 bottom-3 z-20"
+                  />
                 </div>
               </div>
             </div>
@@ -928,8 +1626,14 @@ export default function App() {
                 <p className="mb-2 font-mono text-xs font-medium tracking-[0.1em] text-violet-300/90">
                   {t.projects.kicker}
                 </p>
-                <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                <h2 className="flex items-center gap-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
                   <ScrambleText text={t.projects.title} />
+                  <DataShard
+                    id="shard-projects"
+                    collected={vault.shardsFound.includes('shard-projects')}
+                    onCollect={handleCollectShard}
+                    lang={lang}
+                  />
                 </h2>
                 <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-slate-400 sm:text-[15px]">
                   {t.projects.subtitle}
@@ -1063,28 +1767,50 @@ export default function App() {
           <HorizonDivider />
 
           {/* 3. INTERACTIVE 3D COSMIC VISUAL LAB */}
-          <CosmicLabSection
-            lang={lang}
-            motionEnabled={cosmicSettings.motionEnabled}
-            glowStrength={glowStrength}
-            themeMode={cosmicSettings.themeMode}
-            projects={store.projects}
-            onSelectProject={(p) => {
-              soundEngine.playModal();
-              setSelectedProject(p);
-            }}
-          />
+          <div className="relative">
+            <CosmicLabSection
+              lang={lang}
+              motionEnabled={cosmicSettings.motionEnabled}
+              glowStrength={glowStrength}
+              themeMode={effectiveThemeMode}
+              object3d={equipped.object3d}
+              object3dName={activeObject3dMeta?.name[lang]}
+              object3dInteraction={activeObject3dMeta?.interactionLabel?.[lang]}
+              projects={store.projects}
+              onSelectProject={(p) => {
+                soundEngine.playModal();
+                setSelectedProject(p);
+              }}
+              onOpenMarketplace={() => handleOpenMarketplace('object3d')}
+            />
+            <DataShard
+              id="shard-lab"
+              collected={vault.shardsFound.includes('shard-lab')}
+              onCollect={handleCollectShard}
+              lang={lang}
+              className="absolute right-8 bottom-8 z-20"
+            />
+          </div>
 
           <HorizonDivider />
 
           {/* 4. SERVER-SYNCED STUDIO ROADMAP */}
-          <RoadmapSection
-            items={store.roadmap ?? DEFAULT_ROADMAP}
-            votedIds={votedIds}
-            lang={lang}
-            glowStrength={glowStrength}
-            onVote={handleRoadmapVote}
-          />
+          <div className="relative">
+            <RoadmapSection
+              items={store.roadmap ?? DEFAULT_ROADMAP}
+              votedIds={votedIds}
+              lang={lang}
+              glowStrength={glowStrength}
+              onVote={handleRoadmapVote}
+            />
+            <DataShard
+              id="shard-roadmap"
+              collected={vault.shardsFound.includes('shard-roadmap')}
+              onCollect={handleCollectShard}
+              lang={lang}
+              className="absolute top-12 right-8 z-20"
+            />
+          </div>
 
           <HorizonDivider />
 
@@ -1097,8 +1823,14 @@ export default function App() {
               <p className="mb-2 font-mono text-xs font-medium tracking-[0.1em] text-blue-300/90">
                 {t.changelog.kicker}
               </p>
-              <h2 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              <h2 className="flex items-center gap-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
                 <ScrambleText text={t.changelog.title} />
+                <DataShard
+                  id="shard-changelog"
+                  collected={vault.shardsFound.includes('shard-changelog')}
+                  onCollect={handleCollectShard}
+                  lang={lang}
+                />
               </h2>
               <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-slate-400 sm:text-[15px]">
                 {t.changelog.subtitle}
@@ -1226,6 +1958,13 @@ export default function App() {
                   </div>
                 </div>
               </div>
+              <DataShard
+                id="shard-about"
+                collected={vault.shardsFound.includes('shard-about')}
+                onCollect={handleCollectShard}
+                lang={lang}
+                className="absolute left-5 bottom-4 z-20"
+              />
             </div>
           </section>
         </main>
@@ -1372,13 +2111,14 @@ export default function App() {
         {/* Interactive Atmosphere Control Popover */}
         <CosmicControl
           lang={lang}
-          settings={cosmicSettings}
+          settings={{ ...cosmicSettings, themeMode: effectiveThemeMode }}
           audioSettings={audioSettings}
           hudVisible={hudVisible}
           onChange={handleCosmicChange}
           onAudioChange={setAudioSettings}
           onToggleHud={() => setHudVisible((v) => !v)}
           onEnterZen={() => setZenMode(true)}
+          onOpenMarketplace={() => handleOpenMarketplace('theme')}
         />
       </div>
 
@@ -1415,7 +2155,7 @@ export default function App() {
         initialTab={paletteTab}
         lang={lang}
         projects={store.projects}
-        themeMode={cosmicSettings.themeMode}
+        themeMode={effectiveThemeMode}
         ambientEnabled={audioSettings.ambientEnabled}
         hudVisible={hudVisible}
         achievements={achievements}
@@ -1432,6 +2172,9 @@ export default function App() {
         onOpenGame={() => setGameOpen(true)}
         onOpenAssistant={() => setAssistantOpen(true)}
         onOpenAdmin={() => setAdminOpen(true)}
+        onOpenVault={handleOpenMarketplace}
+        onOpenArena={handleOpenArena}
+        onOpenProfile={() => setProfileOpen(true)}
       />
 
       {/* Ctrl+` BURXK Command Terminal */}
@@ -1456,6 +2199,12 @@ export default function App() {
           setPendingPrompt(prompt);
           setAssistantOpen(true);
         }}
+        onOpenVault={handleOpenMarketplace}
+        onOpenArena={handleOpenArena}
+        onOpenProfile={() => setProfileOpen(true)}
+        onTerminalScanShard={() => handleCollectShard('shard-terminal')}
+        bxc={vault.bxc}
+        shardsFoundCount={vault.shardsFound.length}
       />
 
       {/* Asteroid Hunter Mini Arcade */}
@@ -1465,6 +2214,7 @@ export default function App() {
         onClose={() => setGameOpen(false)}
         onScoreReached={(score) => {
           if (score >= 100) triggerUnlock('pilot');
+          if (score >= 500) handleCompleteMission('asteroid500');
         }}
       />
 
@@ -1476,7 +2226,66 @@ export default function App() {
         onOpenChange={setAssistantOpen}
         pendingPrompt={pendingPrompt}
         onPromptConsumed={() => setPendingPrompt(null)}
-        onFirstChat={() => triggerUnlock('assistant')}
+        onFirstChat={() => {
+          triggerUnlock('assistant');
+          handleCompleteMission('chat');
+        }}
+      />
+
+      {/* Full-Screen Marketplace, Capsules, Inventory, Themes & BURXK Trade */}
+      <MarketplaceView
+        open={marketplaceOpen}
+        initialTab={marketplaceTab}
+        lang={lang}
+        vault={vault}
+        authUser={authUser}
+        authToken={authToken}
+        onClose={() => setMarketplaceOpen(false)}
+        onBuyItem={handleBuyItem}
+        onBuyPremium={handleBuyPremium}
+        onSellItem={handleSellItem}
+        onEquipItem={handleEquipItem}
+        onPreviewTheme={handlePreviewTheme}
+        onBuySingularityCapsule={handleBuySingularityCapsule}
+        onOpenCapsule={handleOpenCapsule}
+        onClaimMission={handleClaimMission}
+        onOpenProfile={() => setProfileOpen(true)}
+        onSyncVaultBeforeTrade={handleSyncVaultCloud}
+        onVaultAdoptedFromTrade={handleVaultAdoptedFromTrade}
+        onNotify={showToast}
+      />
+
+      {/* Center-Screen Cracking 3D Energy Capsule Animation */}
+      {capsuleLaunch && (
+        <CapsuleOpener3D
+          lang={lang}
+          tier={capsuleLaunch.tier}
+          label={capsuleLaunch.label}
+          reward={capsuleLaunch.reward}
+          onEquipNow={(item) => {
+            handleEquipItem(item);
+            setCapsuleLaunch(null);
+          }}
+          onClose={() => setCapsuleLaunch(null)}
+        />
+      )}
+
+      {/* Account & Profile Modal (D1 + 16-char Recovery Code) */}
+      <ProfileModal
+        open={profileOpen}
+        lang={lang}
+        vault={vault}
+        authUser={authUser}
+        authToken={authToken}
+        deviceToken={deviceToken}
+        onAuthSuccess={handleAuthSuccess}
+        onLogout={handleLogout}
+        onSyncNow={handleSyncVaultCloud}
+        onOpenTrade={() => {
+          setProfileOpen(false);
+          handleOpenMarketplace('trade');
+        }}
+        onClose={() => setProfileOpen(false)}
       />
 
       {/* Protected Admin Panel Modal */}
@@ -1486,6 +2295,22 @@ export default function App() {
         store={store}
         onClose={() => setAdminOpen(false)}
         onStoreUpdate={setStore}
+        onNotify={showToast}
+      />
+
+      {/* Full-Screen 3D Multiplayer BURXK Arena */}
+      <BurxkArenaModal
+        open={arenaOpen}
+        lang={lang}
+        authUser={authUser}
+        authToken={authToken}
+        bxc={vault.bxc}
+        onClose={() => setArenaOpen(false)}
+        onOpenProfile={() => {
+          setArenaOpen(false);
+          setProfileOpen(true);
+        }}
+        onVaultAdoptedFromArena={handleVaultAdoptedFromTrade}
         onNotify={showToast}
       />
 

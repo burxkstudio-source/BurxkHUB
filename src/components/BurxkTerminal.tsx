@@ -32,6 +32,12 @@ interface BurxkTerminalProps {
   onOpenGame: () => void;
   onOpenAdmin: () => void;
   onAskAssistant: (prompt: string) => void;
+  onOpenVault: (tab?: 'capsules' | 'inventory' | 'market' | 'trade') => void;
+  onOpenArena: () => void;
+  onOpenProfile: () => void;
+  onTerminalScanShard: () => boolean;
+  bxc: number;
+  shardsFoundCount: number;
 }
 
 export function BurxkTerminal({
@@ -52,6 +58,12 @@ export function BurxkTerminal({
   onOpenGame,
   onOpenAdmin,
   onAskAssistant,
+  onOpenVault,
+  onOpenArena,
+  onOpenProfile,
+  onTerminalScanShard,
+  bxc,
+  shardsFoundCount,
 }: BurxkTerminalProps) {
   const t = COPY[lang].terminal;
   const [input, setInput] = useState('');
@@ -100,10 +112,15 @@ export function BurxkTerminal({
           [
             'projects              — List all BURXK releases',
             'open <name>           — Inspect a project modal',
-            'theme <name>          — deep-space | supernova | aurora | quartz',
+            'theme deep-space      — Switch to default theme (others: type "market")',
             'lang <tr|en>          — Switch interface language',
             'warp                  — Trigger lightspeed jump',
-            'scan                  — Run cosmic radar scanline',
+            'scan                  — Run cosmic radar & hidden shard scan',
+            'market / crate / vault— Open Cosmic Capsule & Market',
+            'trade / takas         — Open BURXK Trade Center',
+            'arena / pvp           — Enter BURXK Arena 3D Multiplayer',
+            'profile               — Open BURXK Account & Profile',
+            'shards                — Show Data Shard discovery progress',
             'sound <on|off>        — Toggle ambient space audio',
             'hud                   — Toggle FPS telemetry HUD',
             'zen                   — Toggle Zen Space Mode',
@@ -146,16 +163,16 @@ export function BurxkTerminal({
       }
       case 'theme': {
         const mode = arg.toLowerCase();
-        if (
-          mode === 'deep-space' ||
-          mode === 'supernova' ||
-          mode === 'aurora' ||
-          mode === 'quartz'
-        ) {
-          onSetTheme(mode);
-          append('ok', `Atmosphere switched to: ${mode}`);
+        if (mode === 'deep-space' || mode === 'default') {
+          onSetTheme('deep-space');
+          append('ok', 'Atmosphere switched to default: deep-space');
         } else {
-          append('err', 'Valid themes: deep-space, supernova, aurora, quartz');
+          append(
+            'out',
+            lang === 'tr'
+              ? 'Özel temalar Pazaryeri üzerinden satın alınıp kuşanılır. Açmak için "market" yazın.'
+              : 'Special themes are owned and equipped via the Marketplace. Type "market" to open it.'
+          );
         }
         break;
       }
@@ -173,9 +190,49 @@ export function BurxkTerminal({
         onTriggerWarp();
         append('ok', 'Hyperdrive engaged.');
         break;
-      case 'scan':
+      case 'scan': {
         onTriggerScan();
-        append('ok', 'Cosmic radar sweep initiated.');
+        const foundNew = onTerminalScanShard();
+        append(
+          'ok',
+          foundNew
+            ? 'Cosmic radar sweep complete — HIDDEN DATA SHARD DETECTED (+75 BXC & +1 Discovery Capsule)!'
+            : 'Cosmic radar sweep initiated.'
+        );
+        break;
+      }
+      case 'market':
+        append('ok', 'Opening Cosmic Market...');
+        onClose();
+        onOpenVault('market');
+        break;
+      case 'crate':
+      case 'capsule':
+      case 'kapsul':
+      case 'vault':
+        append('ok', 'Opening Cosmic Capsule Vault...');
+        onClose();
+        onOpenVault('capsules');
+        break;
+      case 'trade':
+      case 'takas':
+        append('ok', 'Opening BURXK Trade Center...');
+        onClose();
+        onOpenVault('trade');
+        break;
+      case 'arena':
+      case 'pvp':
+        append('ok', 'Launching BURXK Arena 3D Multiplayer...');
+        onClose();
+        onOpenArena();
+        break;
+      case 'profile':
+        append('ok', 'Opening BURXK Account & Profile...');
+        onClose();
+        onOpenProfile();
+        break;
+      case 'shards':
+        append('out', `Balance: ◈ ${bxc} BXC | Data Shards found: ${shardsFoundCount}/7`);
         break;
       case 'sound':
         if (arg.toLowerCase() === 'on') {

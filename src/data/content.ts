@@ -2,7 +2,46 @@ export type Language = 'tr' | 'en';
 
 export type ProjectCategory = 'all' | 'game' | 'desktop' | 'ai';
 
-export type CosmicThemeMode = 'deep-space' | 'supernova' | 'aurora' | 'quartz';
+export type CosmicThemeMode =
+  // Common (6)
+  | 'deep-space'
+  | 'quartz'
+  | 'arctic-snow'
+  | 'ink-paper'
+  | 'night-steel'
+  | 'mist-forest'
+  // Rare (6)
+  | 'supernova'
+  | 'aurora'
+  | 'underwater-caustics'
+  | 'sakura-breeze'
+  | 'golden-desert'
+  | 'blueprint-arch'
+  // Epic (7)
+  | 'cyber-neon'
+  | 'quantum-matrix'
+  | 'synthwave-horizon'
+  | 'retro-crt'
+  | 'storm-chamber'
+  | 'bioluminescence'
+  | 'lava-rift'
+  // Mythic (5)
+  | 'solar-eclipse'
+  | 'obsidian-gold'
+  | 'cosmic-cathedral'
+  | 'shattered-reality'
+  | 'astral-silk'
+  // Expanded Themes (6)
+  | 'desert-mirage'
+  | 'jade-palace'
+  | 'amethyst-cathedral'
+  | 'storm-tempest'
+  | 'velvet-night'
+  | 'coral-reef'
+  // Special / Sacred (1)
+  | 'allah-nur'
+  // BURXK Premium Exclusive (1)
+  | 'burxk-obsidian';
 
 export type RoadmapStatus = 'planned' | 'in-progress' | 'soon' | 'shipped';
 
@@ -576,6 +615,8 @@ export const COPY = {
       systemActive: 'Sistem Aktif',
       systemScanToast: 'Kozmik radar taraması tamamlandı.',
       projects: 'Projeler',
+      marketplace: 'Pazaryeri',
+      arena: 'BURXK Arena',
       lab: '3D Laboratuvar',
       roadmap: 'Yol Haritası',
       changelog: 'Geliştirme Günlüğü',
@@ -697,9 +738,37 @@ export const COPY = {
       themeLabel: 'Tema Modu',
       themes: {
         'deep-space': 'Derin Uzay',
+        quartz: 'Buzul Kuvars',
+        'arctic-snow': 'Arktik Kar',
+        'ink-paper': 'Mürekkep & Kâğıt',
+        'night-steel': 'Gece Çeliği',
+        'mist-forest': 'Sisli Orman',
         supernova: 'Süpernova',
         aurora: 'Aurora',
-        quartz: 'Buzul Kuvars',
+        'underwater-caustics': 'Derin Deniz',
+        'sakura-breeze': 'Sakura Esintisi',
+        'golden-desert': 'Altın Çöl',
+        'blueprint-arch': 'Mimar Blueprint',
+        'cyber-neon': 'Siber Neon',
+        'quantum-matrix': 'Kuantum Matris',
+        'synthwave-horizon': 'Synthwave Ufku',
+        'retro-crt': 'Retro CRT',
+        'storm-chamber': 'Fırtına Odası',
+        bioluminescence: 'Biyolüminesans',
+        'lava-rift': 'Lav Yarığı',
+        'solar-eclipse': 'Solar Tutulma',
+        'obsidian-gold': 'Obsidyen Altın',
+        'cosmic-cathedral': 'Kozmik Katedral',
+        'shattered-reality': 'Kırık Gerçeklik',
+        'astral-silk': 'Astral İpek',
+        'desert-mirage': 'Altın Serap',
+        'jade-palace': 'Yeşim Saray',
+        'amethyst-cathedral': 'Ametist Kubbe',
+        'storm-tempest': 'Kozmik Fırtına',
+        'velvet-night': 'Kadife Gece',
+        'coral-reef': 'Mercan Resifi',
+        'allah-nur': 'Nur-u İlahi',
+        'burxk-obsidian': 'BURXK Hükümdarı',
       },
       deepSpace: 'Derin Uzay',
       supernova: 'Süpernova',
@@ -733,7 +802,7 @@ export const COPY = {
     },
     palette: {
       trigger: 'Komutlar',
-      placeholder: 'Proje, komut veya tema ara... (Ctrl+K)',
+      placeholder: 'Proje veya komut ara... (Ctrl+K)',
       empty: 'Eşleşen sonuç bulunamadı.',
       tabs: {
         commands: 'Komutlar',
@@ -742,16 +811,16 @@ export const COPY = {
       groups: {
         projects: 'Projeler',
         actions: 'Hızlı Eylemler',
-        themes: 'Kozmik Temalar',
+        themes: 'Varsayılan Tema',
       },
       hint: '↑↓ Gezin · Enter Çalıştır · ESC Kapat',
     },
     terminal: {
       title: 'BURXK Komut Terminali',
       placeholder: 'Komut yaz (help)...',
-      hint: 'İpucu: help, projects, theme aurora, warp, scan, game, achievements',
+      hint: 'İpucu: help, projects, market, warp, scan, game, achievements',
       close: 'Kapat',
-      welcome: 'BURXK CLI v2.0 hazır. Kullanılabilir komutlar için "help" yazın.',
+      welcome: 'BURXK CLI v2.1 hazır. Kullanılabilir komutlar için "help" yazın.',
     },
     game: {
       title: 'Asteroid Avcısı',
@@ -860,6 +929,8 @@ export const COPY = {
       systemActive: 'System Active',
       systemScanToast: 'Cosmic radar scan completed.',
       projects: 'Projects',
+      marketplace: 'Marketplace',
+      arena: 'BURXK Arena',
       lab: '3D Visual Lab',
       roadmap: 'Roadmap',
       changelog: 'Changelog',
@@ -981,9 +1052,37 @@ export const COPY = {
       themeLabel: 'Theme Mode',
       themes: {
         'deep-space': 'Deep Space',
+        quartz: 'Ice Quartz',
+        'arctic-snow': 'Arctic Snow',
+        'ink-paper': 'Ink & Paper',
+        'night-steel': 'Night Steel',
+        'mist-forest': 'Mist Forest',
         supernova: 'Supernova',
         aurora: 'Aurora',
-        quartz: 'Ice Quartz',
+        'underwater-caustics': 'Deep Sea',
+        'sakura-breeze': 'Sakura Breeze',
+        'golden-desert': 'Golden Desert',
+        'blueprint-arch': 'Blueprint',
+        'cyber-neon': 'Cyber Neon',
+        'quantum-matrix': 'Quantum Matrix',
+        'synthwave-horizon': 'Synthwave Horizon',
+        'retro-crt': 'Retro CRT',
+        'storm-chamber': 'Storm Chamber',
+        bioluminescence: 'Bioluminescence',
+        'lava-rift': 'Lava Rift',
+        'solar-eclipse': 'Solar Eclipse',
+        'obsidian-gold': 'Obsidian Gold',
+        'cosmic-cathedral': 'Cosmic Cathedral',
+        'shattered-reality': 'Shattered Reality',
+        'astral-silk': 'Astral Silk',
+        'desert-mirage': 'Golden Mirage',
+        'jade-palace': 'Jade Palace',
+        'amethyst-cathedral': 'Amethyst Dome',
+        'storm-tempest': 'Cosmic Tempest',
+        'velvet-night': 'Velvet Night',
+        'coral-reef': 'Coral Reef',
+        'allah-nur': 'Divine Light (Nur)',
+        'burxk-obsidian': 'BURXK Sovereign',
       },
       deepSpace: 'Deep Space',
       supernova: 'Supernova',
@@ -1017,7 +1116,7 @@ export const COPY = {
     },
     palette: {
       trigger: 'Commands',
-      placeholder: 'Search projects, commands, or themes... (Ctrl+K)',
+      placeholder: 'Search projects or commands... (Ctrl+K)',
       empty: 'No matching results found.',
       tabs: {
         commands: 'Commands',
@@ -1026,16 +1125,16 @@ export const COPY = {
       groups: {
         projects: 'Projects',
         actions: 'Quick Actions',
-        themes: 'Cosmic Themes',
+        themes: 'Default Theme',
       },
       hint: '↑↓ Navigate · Enter Run · ESC Close',
     },
     terminal: {
       title: 'BURXK Command Terminal',
       placeholder: 'Type a command (help)...',
-      hint: 'Try: help, projects, theme aurora, warp, scan, game, achievements',
+      hint: 'Try: help, projects, market, warp, scan, game, achievements',
       close: 'Close',
-      welcome: 'BURXK CLI v2.0 online. Type "help" for available commands.',
+      welcome: 'BURXK CLI v2.1 online. Type "help" for available commands.',
     },
     game: {
       title: 'Asteroid Hunter',

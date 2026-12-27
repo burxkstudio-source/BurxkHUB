@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { type Request, type Response, type NextFunction } from 'express';
+import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,27 @@ import {
   type RoadmapItem,
   type RoadmapStatus,
 } from './src/data/content.ts';
+import {
+  ACTIVE_TRADE_STATUSES,
+  applySwapToVault,
+  computeLockedItemsForUser,
+  computeTradeMatch,
+  computeUserStatsFromVault,
+  extractInventoryFromVault,
+  sanitizeItemSelection,
+  validateAvailability,
+  type EnrichedTradeOffer,
+  type TradeBlockRecord,
+  type TradeRecord,
+  type TradeReportRecord,
+  type TradeStatus,
+  type TradeUserSummary,
+} from './src/shared/tradeLogic.ts';
+import {
+  registerArenaExpress,
+  type ArenaStoredProfile,
+} from './src/shared/arenaExpress.ts';
+import type { ArenaMatchHistoryItem } from './src/shared/arenaLogic.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,6 +67,28 @@ interface AdminAuthRecord {
   updatedAt: string;
 }
 
+interface StoredUser {
+  id: string;
+  username: string;
+  passwordSalt: string;
+  passwordHash: string;
+  recoverySalt: string;
+  recoveryHash: string;
+  deviceHashes: string[];
+  verified: boolean;
+  isDeveloper: boolean;
+  vault: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt: string | null;
+}
+
+interface TradeProfileNode {
+  tradeEnabled: boolean;
+  completedTrades: number;
+  updatedAt: string;
+}
+
 interface PersistedStore {
   projects: ProjectItem[];
   changelog: ChangelogEntry[];
@@ -53,6 +97,15 @@ interface PersistedStore {
   site: SiteOverrides;
   updatedAt: string;
   adminAuth?: AdminAuthRecord;
+  users?: StoredUser[];
+  userSessions?: Record<string, UserSessionRecord>;
+  tradeProfiles?: Record<string, TradeProfileNode>;
+  trades?: TradeRecord[];
+  tradeBlocks?: TradeBlockRecord[];
+  tradeReports?: TradeReportRecord[];
+  arenaProfiles?: Record<string, ArenaStoredProfile>;
+  arenaExploreClaims?: Record<string, Record<string, number>>;
+  arenaMatches?: ArenaMatchHistoryItem[];
 }
 
 interface SessionRecord {
@@ -60,7 +113,156 @@ interface SessionRecord {
   expiresAt: number;
 }
 
+interface UserSessionRecord {
+  userId: string;
+  username: string;
+  expiresAt: number;
+}
+
 const activeSessions = new Map<string, SessionRecord>();
+const USER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 365 * 10; // 10 years (stays logged in until logout)
+const USER_SESSION_COOKIE_NAME = 'burxk_session';
+const USER_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 365 * 10;
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function isReqHttps(req: Request): boolean {
+  const fwd = req.headers['x-forwarded-proto'];
+  const proto = Array.isArray(fwd) ? fwd[0] : fwd;
+  if (typeof proto === 'string' && proto.split(',')[0].trim().toLowerCase() === 'https') return true;
+  return req.secure;
+}
+
+function extractCookieTokenNode(req: Request, name = USER_SESSION_COOKIE_NAME): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      const val = part.slice(idx + 1).trim();
+      try {
+        return val ? decodeURIComponent(val) : null;
+      } catch {
+        return val || null;
+      }
+    }
+  }
+  return null;
+}
+
+function setUserSessionCookieNode(req: Request, res: Response, token: string): void {
+  const secure = isReqHttps(req) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${USER_SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${USER_SESSION_MAX_AGE_SECONDS}; HttpOnly; SameSite=None; Partitioned${secure}`
+  );
+}
+
+function clearUserSessionCookieNode(req: Request, res: Response): void {
+  const secure = isReqHttps(req) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${USER_SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=None; Partitioned${secure}`
+  );
+}
+
+function isTrustedCookieMutationNode(req: Request): boolean {
+  const origin = req.headers.origin;
+  const host = (req.headers['x-forwarded-host'] as string | undefined) || req.headers.host;
+  if (typeof origin === 'string' && typeof host === 'string' && origin && host) {
+    try {
+      if (new URL(origin).host.toLowerCase() === host.toLowerCase()) return true;
+    } catch {
+      return false;
+    }
+  }
+  const xrw = req.headers['x-requested-with'];
+  return xrw === 'fetch' || xrw === 'XMLHttpRequest';
+}
+
+function extractVaultBxcNode(vault: Record<string, unknown> | null | undefined): number {
+  const raw = vault?.bxc;
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 44;
+}
+
+function sha256HexNode(input: string): string {
+  return crypto.createHash('sha256').update(input, 'utf8').digest('hex');
+}
+
+function generateRecoveryCodeNode(): string {
+  const bytes = crypto.randomBytes(16);
+  let raw = '';
+  for (let i = 0; i < 16; i++) {
+    raw += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+  }
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`;
+}
+
+function normalizeRecoveryCodeNode(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+}
+
+function toPublicUserNode(u: StoredUser) {
+  return {
+    id: u.id,
+    username: u.username,
+    verified: Boolean(u.verified),
+    isDeveloper: Boolean(u.isDeveloper),
+    vault: u.vault,
+    createdAt: u.createdAt,
+    lastLoginAt: u.lastLoginAt,
+  };
+}
+
+function sanitizeVaultNode(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  try {
+    const str = JSON.stringify(raw);
+    if (str.length > 65_000) return null;
+    return JSON.parse(str) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function createUserSessionTokenNode(store: PersistedStore, userId: string, username: string): string {
+  const now = Date.now();
+  const sessions: Record<string, UserSessionRecord> = { ...(store.userSessions ?? {}) };
+  for (const [t, rec] of Object.entries(sessions)) {
+    if (!rec || rec.expiresAt <= now) delete sessions[t];
+  }
+  const token = `usr_${crypto.randomBytes(32).toString('hex')}`;
+  sessions[token] = { userId, username, expiresAt: now + USER_SESSION_TTL_MS };
+  store.userSessions = sessions;
+  return token;
+}
+
+function requireUser(req: Request, res: Response, next: NextFunction): void {
+  const bearerToken = extractBearerToken(req);
+  const cookieToken = bearerToken ? null : extractCookieTokenNode(req);
+  const token = bearerToken || cookieToken;
+  if (!token) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+  const store = readStore();
+  const sessions = store.userSessions ?? {};
+  const session = sessions[token];
+  if (!session || session.expiresAt <= Date.now()) {
+    if (session) {
+      delete sessions[token];
+      store.userSessions = sessions;
+      writeStore(store);
+    }
+    res.status(401).json({ error: 'Session expired' });
+    return;
+  }
+  (req as Request & { userSession?: UserSessionRecord; usedCookieAuth?: boolean }).userSession = session;
+  (req as Request & { usedCookieAuth?: boolean }).usedCookieAuth = Boolean(cookieToken);
+  next();
+}
 
 function buildDefaultStore(): PersistedStore {
   return {
@@ -204,6 +406,21 @@ function readStore(): PersistedStore {
       updatedAt:
         typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
       adminAuth: parsed.adminAuth,
+      users: Array.isArray(parsed.users) ? parsed.users : [],
+      userSessions:
+        parsed.userSessions && typeof parsed.userSessions === 'object' ? parsed.userSessions : {},
+      tradeProfiles:
+        parsed.tradeProfiles && typeof parsed.tradeProfiles === 'object' ? parsed.tradeProfiles : {},
+      trades: Array.isArray(parsed.trades) ? parsed.trades : [],
+      tradeBlocks: Array.isArray(parsed.tradeBlocks) ? parsed.tradeBlocks : [],
+      tradeReports: Array.isArray(parsed.tradeReports) ? parsed.tradeReports : [],
+      arenaProfiles:
+        parsed.arenaProfiles && typeof parsed.arenaProfiles === 'object' ? parsed.arenaProfiles : {},
+      arenaExploreClaims:
+        parsed.arenaExploreClaims && typeof parsed.arenaExploreClaims === 'object'
+          ? parsed.arenaExploreClaims
+          : {},
+      arenaMatches: Array.isArray(parsed.arenaMatches) ? parsed.arenaMatches : [],
     };
   } catch {
     const initial = buildDefaultStore();
@@ -1052,8 +1269,897 @@ app.post('/api/admin/reset', requireAdmin, (_req, res) => {
   const existing = readStore();
   const reset = buildDefaultStore();
   reset.adminAuth = existing.adminAuth;
+  reset.users = existing.users ?? [];
+  reset.userSessions = existing.userSessions ?? {};
+  reset.tradeProfiles = existing.tradeProfiles ?? {};
+  reset.trades = existing.trades ?? [];
+  reset.tradeBlocks = existing.tradeBlocks ?? [];
+  reset.tradeReports = existing.tradeReports ?? [];
+  reset.arenaProfiles = existing.arenaProfiles ?? {};
+  reset.arenaExploreClaims = existing.arenaExploreClaims ?? {};
+  reset.arenaMatches = existing.arenaMatches ?? [];
   writeStore(reset);
   res.json(publicStorePayload(reset));
+});
+
+// --- ADMIN USERS & BADGES (Mirrors Cloudflare D1 Endpoints) ---
+app.get('/api/admin/users', requireAdmin, (_req, res) => {
+  const store = readStore();
+  const users = (store.users ?? [])
+    .slice()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((u) => ({
+      id: u.id,
+      username: u.username,
+      verified: Boolean(u.verified),
+      isDeveloper: Boolean(u.isDeveloper),
+      bxc: extractVaultBxcNode(u.vault),
+      createdAt: u.createdAt,
+      lastLoginAt: u.lastLoginAt,
+    }));
+  res.json({ users });
+});
+
+app.put('/api/admin/users/:id/badges', requireAdmin, (req, res) => {
+  const store = readStore();
+  const list = store.users ?? [];
+  const idx = list.findIndex((u) => u.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+  const existing = list[idx];
+  const nextVerified =
+    typeof req.body?.verified === 'boolean' ? req.body.verified : existing.verified;
+  const nextDeveloper =
+    typeof req.body?.isDeveloper === 'boolean' ? req.body.isDeveloper : existing.isDeveloper;
+  const updated: StoredUser = {
+    ...existing,
+    verified: nextVerified,
+    isDeveloper: nextDeveloper,
+    updatedAt: new Date().toISOString(),
+  };
+  list[idx] = updated;
+  store.users = list;
+  writeStore(store);
+  res.json({
+    user: {
+      id: updated.id,
+      username: updated.username,
+      verified: updated.verified,
+      isDeveloper: updated.isDeveloper,
+      bxc: extractVaultBxcNode(updated.vault),
+      createdAt: updated.createdAt,
+      lastLoginAt: updated.lastLoginAt,
+    },
+  });
+});
+
+app.put('/api/admin/users/:id/bxc', requireAdmin, (req, res) => {
+  const mode = req.body?.mode === 'add' ? 'add' : 'set';
+  const amount = typeof req.body?.amount === 'number' && Number.isFinite(req.body.amount) ? req.body.amount : NaN;
+  if (!Number.isFinite(amount) || (mode === 'set' && amount < 0) || Math.abs(amount) > 9_999_999) {
+    res.status(400).json({ error: 'Invalid BXC amount.' });
+    return;
+  }
+  const store = readStore();
+  const list = store.users ?? [];
+  const idx = list.findIndex((u) => u.id === req.params.id);
+  if (idx === -1) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+  const existing = list[idx];
+  const baseVault =
+    existing.vault && typeof existing.vault === 'object' && !Array.isArray(existing.vault)
+      ? { ...existing.vault }
+      : {};
+  const currentBxc = extractVaultBxcNode(baseVault);
+  const safeAmt = Math.trunc(amount);
+  const nextBxc = Math.min(9_999_999, Math.max(0, mode === 'set' ? safeAmt : currentBxc + safeAmt));
+  const updatedVault: Record<string, unknown> = {
+    ...baseVault,
+    version: 2,
+    bxc: nextBxc,
+    updatedAt: Date.now(),
+  };
+  const updated: StoredUser = {
+    ...existing,
+    vault: updatedVault,
+    updatedAt: new Date().toISOString(),
+  };
+  list[idx] = updated;
+  store.users = list;
+  writeStore(store);
+  res.json({
+    user: {
+      id: updated.id,
+      username: updated.username,
+      verified: updated.verified,
+      isDeveloper: updated.isDeveloper,
+      bxc: nextBxc,
+      createdAt: updated.createdAt,
+      lastLoginAt: updated.lastLoginAt,
+    },
+  });
+});
+
+// --- USER AUTH & DEVICE RECOVERY (Mirrors Cloudflare D1 Endpoints) ---
+app.post('/api/auth/register', (req, res) => {
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim().slice(0, 24) : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const deviceToken = typeof req.body?.deviceToken === 'string' ? req.body.deviceToken.trim() : '';
+
+  if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) {
+    res.status(400).json({ error: 'Username must be 3-24 characters (letters, numbers, _, ., -).' });
+    return;
+  }
+  if (password.length < 6 || password.length > 128) {
+    res.status(400).json({ error: 'Password must be between 6 and 128 characters.' });
+    return;
+  }
+  if (deviceToken.length < 16 || deviceToken.length > 256) {
+    res.status(400).json({ error: 'Valid device token is required.' });
+    return;
+  }
+
+  const store = readStore();
+  const users = store.users ?? [];
+  if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+    res.status(409).json({ error: 'Username is already taken.' });
+    return;
+  }
+
+  const recoveryCode = generateRecoveryCodeNode();
+  const recoveryCompact = normalizeRecoveryCodeNode(recoveryCode);
+  const passRec = hashPassword(password);
+  const codeRec = hashPassword(recoveryCompact);
+  const now = new Date().toISOString();
+  const newUser: StoredUser = {
+    id: `u_${crypto.randomBytes(12).toString('hex')}`,
+    username,
+    passwordSalt: passRec.salt,
+    passwordHash: passRec.hash,
+    recoverySalt: codeRec.salt,
+    recoveryHash: codeRec.hash,
+    deviceHashes: [sha256HexNode(deviceToken)],
+    verified: false,
+    isDeveloper: false,
+    vault: sanitizeVaultNode(req.body?.vault),
+    createdAt: now,
+    updatedAt: now,
+    lastLoginAt: now,
+  };
+
+  store.users = [newUser, ...users];
+  const token = createUserSessionTokenNode(store, newUser.id, newUser.username);
+  writeStore(store);
+  setUserSessionCookieNode(req, res, token);
+  res.status(201).json({ token, user: toPublicUserNode(newUser), recoveryCode });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const ip = req.ip || 'unknown';
+  if (!checkLoginRateLimit(`user:${ip}`)) {
+    res.status(429).json({ error: 'Too many attempts. Please wait a few minutes.' });
+    return;
+  }
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim().slice(0, 24) : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const deviceToken = typeof req.body?.deviceToken === 'string' ? req.body.deviceToken.trim() : '';
+
+  if (!username || !password || deviceToken.length < 16) {
+    res.status(400).json({ error: 'Username, password, and device token are required.' });
+    return;
+  }
+
+  const store = readStore();
+  const users = store.users ?? [];
+  const idx = users.findIndex((u) => u.username.toLowerCase() === username.toLowerCase());
+  if (idx === -1) {
+    res.status(401).json({ error: 'Invalid username or password.' });
+    return;
+  }
+
+  const user = users[idx];
+  const candidatePass = hashPassword(password, user.passwordSalt).hash;
+  if (!timingSafeEqualString(candidatePass, user.passwordHash)) {
+    res.status(401).json({ error: 'Invalid username or password.' });
+    return;
+  }
+
+  const deviceHash = sha256HexNode(deviceToken);
+  if (!user.deviceHashes.includes(deviceHash)) {
+    res.status(403).json({
+      error:
+        'This device is not authorized for this account. Use your 16-character recovery code in "Recover Account".',
+      code: 'DEVICE_UNRECOGNIZED',
+    });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  users[idx] = { ...user, lastLoginAt: now, updatedAt: now };
+  store.users = users;
+  const token = createUserSessionTokenNode(store, user.id, user.username);
+  writeStore(store);
+  setUserSessionCookieNode(req, res, token);
+  res.json({ token, user: toPublicUserNode(users[idx]) });
+});
+
+app.post('/api/auth/recover', (req, res) => {
+  const ip = req.ip || 'unknown';
+  if (!checkLoginRateLimit(`recover:${ip}`)) {
+    res.status(429).json({ error: 'Too many attempts. Please wait a few minutes.' });
+    return;
+  }
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim().slice(0, 24) : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const recoveryCompact = normalizeRecoveryCodeNode(req.body?.recoveryCode);
+  const deviceToken = typeof req.body?.deviceToken === 'string' ? req.body.deviceToken.trim() : '';
+
+  if (!username || !password || recoveryCompact.length !== 16 || deviceToken.length < 16) {
+    res.status(400).json({
+      error: 'Username, password, 16-character recovery code, and device token are required.',
+    });
+    return;
+  }
+
+  const store = readStore();
+  const users = store.users ?? [];
+  const idx = users.findIndex((u) => u.username.toLowerCase() === username.toLowerCase());
+  if (idx === -1) {
+    res.status(401).json({ error: 'Invalid credentials or recovery code.' });
+    return;
+  }
+
+  const user = users[idx];
+  const candidatePass = hashPassword(password, user.passwordSalt).hash;
+  const candidateRec = hashPassword(recoveryCompact, user.recoverySalt).hash;
+  if (
+    !timingSafeEqualString(candidatePass, user.passwordHash) ||
+    !timingSafeEqualString(candidateRec, user.recoveryHash)
+  ) {
+    res.status(401).json({ error: 'Invalid credentials or recovery code.' });
+    return;
+  }
+
+  const deviceHash = sha256HexNode(deviceToken);
+  const nextDevices = user.deviceHashes.includes(deviceHash)
+    ? user.deviceHashes
+    : [...user.deviceHashes.slice(-9), deviceHash];
+  const now = new Date().toISOString();
+  users[idx] = { ...user, deviceHashes: nextDevices, lastLoginAt: now, updatedAt: now };
+  store.users = users;
+  const token = createUserSessionTokenNode(store, user.id, user.username);
+  writeStore(store);
+  setUserSessionCookieNode(req, res, token);
+  res.json({ token, user: toPublicUserNode(users[idx]) });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const token = extractBearerToken(req) || extractCookieTokenNode(req);
+  if (token) {
+    const store = readStore();
+    if (store.userSessions && store.userSessions[token]) {
+      delete store.userSessions[token];
+      writeStore(store);
+    }
+  }
+  clearUserSessionCookieNode(req, res);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', requireUser, (req, res) => {
+  const session = (req as Request & { userSession?: UserSessionRecord }).userSession!;
+  const store = readStore();
+  const user = (store.users ?? []).find((u) => u.id === session.userId);
+  if (!user) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+  res.json({ user: toPublicUserNode(user) });
+});
+
+app.put('/api/auth/sync', requireUser, (req, res) => {
+  const r = req as Request & { userSession?: UserSessionRecord; usedCookieAuth?: boolean };
+  if (r.usedCookieAuth && !isTrustedCookieMutationNode(req)) {
+    res.status(403).json({ error: 'Untrusted mutation origin.' });
+    return;
+  }
+  const session = r.userSession!;
+  const vaultSanitized = sanitizeVaultNode(req.body?.vault);
+  if (!vaultSanitized) {
+    res.status(400).json({ error: 'Invalid vault payload.' });
+    return;
+  }
+  const store = readStore();
+  const users = store.users ?? [];
+  const idx = users.findIndex((u) => u.id === session.userId);
+  if (idx === -1) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+  const existing = users[idx];
+  const existingUpdatedAt =
+    typeof existing.vault?.updatedAt === 'number' ? existing.vault.updatedAt : 0;
+  const incomingUpdatedAt =
+    typeof vaultSanitized.updatedAt === 'number' ? vaultSanitized.updatedAt : 0;
+  const existingArenaCreditAt =
+    typeof existing.vault?.arenaLastCreditAt === 'number' ? existing.vault.arenaLastCreditAt : 0;
+  const incomingArenaCreditAt =
+    typeof vaultSanitized.arenaLastCreditAt === 'number' ? vaultSanitized.arenaLastCreditAt : 0;
+
+  // If backend vault is newer (or has newer server-side Arena BXC rewards), preserve server truth
+  if (existing.vault && (existingUpdatedAt > incomingUpdatedAt || existingArenaCreditAt > incomingArenaCreditAt)) {
+    res.json({ user: toPublicUserNode(existing) });
+    return;
+  }
+
+  // Enforce active trade item lock protection
+  const activeTrades = (store.trades ?? []).filter((t) => ACTIVE_TRADE_STATUSES.has(t.status));
+  const locked = computeLockedItemsForUser(session.userId, activeTrades);
+  const incomingInv = extractInventoryFromVault(vaultSanitized);
+  for (const [lockedItemId, lockedQty] of Object.entries(locked)) {
+    if ((incomingInv[lockedItemId] ?? 0) < lockedQty) {
+      res.status(409).json({
+        error: 'Aktif takasta kilitli olan ürün sayısı azaltılamaz.',
+        user: toPublicUserNode(existing),
+      });
+      return;
+    }
+  }
+
+  users[idx] = { ...existing, vault: vaultSanitized, updatedAt: new Date().toISOString() };
+  store.users = users;
+  writeStore(store);
+  res.json({ user: toPublicUserNode(users[idx]) });
+});
+
+// --- BURXK TRADE SYSTEM (Mirrors Cloudflare D1 Endpoints) ---
+function getTradeProfileNode(store: PersistedStore, userId: string): TradeProfileNode {
+  const map = store.tradeProfiles ?? {};
+  const found = map[userId];
+  if (found) return found;
+  return { tradeEnabled: true, completedTrades: 0, updatedAt: new Date().toISOString() };
+}
+
+function isBlockedBetweenNode(store: PersistedStore, a: string, b: string): boolean {
+  return (store.tradeBlocks ?? []).some(
+    (blk) =>
+      (blk.blockerId === a && blk.blockedId === b) ||
+      (blk.blockerId === b && blk.blockedId === a)
+  );
+}
+
+app.get('/api/trade/state', requireUser, (req, res) => {
+  const session = (req as Request & { userSession?: UserSessionRecord }).userSession!;
+  const store = readStore();
+  const myId = session.userId;
+  const allUsers = store.users ?? [];
+  const meUser = allUsers.find((u) => u.id === myId);
+  if (!meUser) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+
+  const allTrades = (store.trades ?? []).slice().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const activeTrades = allTrades.filter((t) => ACTIVE_TRADE_STATUSES.has(t.status));
+  const blocks = store.tradeBlocks ?? [];
+
+  const blockedByMe = new Set<string>();
+  const hiddenBetween = new Set<string>();
+  for (const b of blocks) {
+    if (b.blockerId === myId) {
+      blockedByMe.add(b.blockedId);
+      hiddenBetween.add(b.blockedId);
+    } else if (b.blockedId === myId) {
+      hiddenBetween.add(b.blockerId);
+    }
+  }
+
+  const buildSummary = (u: StoredUser) => {
+    const prof = getTradeProfileNode(store, u.id);
+    const stats = computeUserStatsFromVault(u.vault, prof.completedTrades);
+    const lockedItems = computeLockedItemsForUser(u.id, activeTrades);
+    return { prof, stats, lockedItems };
+  };
+
+  const meData = buildSummary(meUser);
+  const meSummary: TradeUserSummary = {
+    id: meUser.id,
+    username: meUser.username,
+    verified: Boolean(meUser.verified),
+    isDeveloper: Boolean(meUser.isDeveloper),
+    tradeEnabled: meData.prof.tradeEnabled,
+    level: meData.stats.level,
+    collectionValue: meData.stats.collectionValue,
+    totalItems: meData.stats.totalItems,
+    tradeableCount: meData.stats.tradeableCount,
+    completedTrades: meData.prof.completedTrades,
+    tradeableInventory: meData.stats.tradeableInventory,
+    lockedItems: meData.lockedItems,
+    categoryCounts: meData.stats.categoryCounts,
+    topRarities: meData.stats.topRarities,
+    matchScore: 100,
+    levelDiff: 0,
+    complementaryForMe: 0,
+    complementaryForThem: 0,
+    lastLoginAt: meUser.lastLoginAt,
+  };
+
+  const partners: TradeUserSummary[] = [];
+  const summaryById = new Map<string, TradeUserSummary>([[myId, meSummary]]);
+  const userLookup = new Map(allUsers.map((u) => [u.id, u]));
+
+  for (const u of allUsers) {
+    if (u.id === myId) continue;
+    const d = buildSummary(u);
+    const match = computeTradeMatch(
+      {
+        level: meSummary.level,
+        collectionValue: meSummary.collectionValue,
+        tradeableInventory: meSummary.tradeableInventory,
+      },
+      {
+        level: d.stats.level,
+        collectionValue: d.stats.collectionValue,
+        tradeEnabled: d.prof.tradeEnabled,
+        tradeableInventory: d.stats.tradeableInventory,
+      }
+    );
+    const summary: TradeUserSummary = {
+      id: u.id,
+      username: u.username,
+      verified: Boolean(u.verified),
+      isDeveloper: Boolean(u.isDeveloper),
+      tradeEnabled: d.prof.tradeEnabled,
+      level: d.stats.level,
+      collectionValue: d.stats.collectionValue,
+      totalItems: d.stats.totalItems,
+      tradeableCount: d.stats.tradeableCount,
+      completedTrades: d.prof.completedTrades,
+      tradeableInventory: d.stats.tradeableInventory,
+      lockedItems: d.lockedItems,
+      categoryCounts: d.stats.categoryCounts,
+      topRarities: d.stats.topRarities,
+      ...match,
+      lastLoginAt: u.lastLoginAt,
+    };
+    summaryById.set(u.id, summary);
+    if (!hiddenBetween.has(u.id)) {
+      partners.push(summary);
+    }
+  }
+
+  partners.sort((a, b) => {
+    if (a.tradeEnabled !== b.tradeEnabled) return a.tradeEnabled ? -1 : 1;
+    return b.matchScore - a.matchScore || b.tradeableCount - a.tradeableCount;
+  });
+
+  const myOffers: EnrichedTradeOffer[] = allTrades
+    .filter((tr) => tr.senderId === myId || tr.recipientId === myId)
+    .map((tr) => {
+      const s = summaryById.get(tr.senderId);
+      const r = summaryById.get(tr.recipientId);
+      return {
+        ...tr,
+        senderUsername: s?.username ?? userLookup.get(tr.senderId)?.username ?? 'unknown',
+        senderVerified: s?.verified ?? false,
+        senderIsDeveloper: s?.isDeveloper ?? false,
+        senderLevel: s?.level ?? 1,
+        recipientUsername: r?.username ?? userLookup.get(tr.recipientId)?.username ?? 'unknown',
+        recipientVerified: r?.verified ?? false,
+        recipientIsDeveloper: r?.isDeveloper ?? false,
+        recipientLevel: r?.level ?? 1,
+      };
+    });
+
+  const blockedUsers = Array.from(blockedByMe).map((id) => ({
+    id,
+    username: userLookup.get(id)?.username ?? 'user',
+  }));
+
+  res.json({
+    me: meSummary,
+    partners,
+    offers: myOffers,
+    blockedUserIds: Array.from(blockedByMe),
+    blockedUsers,
+  });
+});
+
+app.put('/api/trade/settings', requireUser, (req, res) => {
+  const r = req as Request & { userSession?: UserSessionRecord; usedCookieAuth?: boolean };
+  if (r.usedCookieAuth && !isTrustedCookieMutationNode(req)) {
+    res.status(403).json({ error: 'Untrusted mutation origin.' });
+    return;
+  }
+  if (typeof req.body?.tradeEnabled !== 'boolean') {
+    res.status(400).json({ error: 'tradeEnabled boolean is required.' });
+    return;
+  }
+  const store = readStore();
+  const map = { ...(store.tradeProfiles ?? {}) };
+  const existing = getTradeProfileNode(store, r.userSession!.userId);
+  map[r.userSession!.userId] = {
+    ...existing,
+    tradeEnabled: req.body.tradeEnabled,
+    updatedAt: new Date().toISOString(),
+  };
+  store.tradeProfiles = map;
+  writeStore(store);
+  res.json({ tradeEnabled: req.body.tradeEnabled });
+});
+
+app.post('/api/trade/offers', requireUser, (req, res) => {
+  const r = req as Request & { userSession?: UserSessionRecord; usedCookieAuth?: boolean };
+  if (r.usedCookieAuth && !isTrustedCookieMutationNode(req)) {
+    res.status(403).json({ error: 'Untrusted mutation origin.' });
+    return;
+  }
+  const myId = r.userSession!.userId;
+  const recipientId = typeof req.body?.recipientId === 'string' ? req.body.recipientId.trim() : '';
+  const senderItems = sanitizeItemSelection(req.body?.senderItems);
+  const recipientItems = sanitizeItemSelection(req.body?.recipientItems);
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 180) : '';
+
+  if (!recipientId || recipientId === myId || !senderItems || !recipientItems) {
+    res.status(400).json({ error: 'Geçersiz takas teklifi verisi.' });
+    return;
+  }
+  if (Object.keys(senderItems).length === 0 || Object.keys(recipientItems).length === 0) {
+    res.status(400).json({ error: 'Her iki taraftan da en az 1 takas edilebilir ürün seçmelisin.' });
+    return;
+  }
+
+  const store = readStore();
+  if (isBlockedBetweenNode(store, myId, recipientId)) {
+    res.status(403).json({ error: 'Engelleme nedeniyle bu kullanıcıyla takas yapılamaz.' });
+    return;
+  }
+
+  const users = store.users ?? [];
+  const senderUser = users.find((u) => u.id === myId);
+  const recipientUser = users.find((u) => u.id === recipientId);
+  if (!senderUser || !recipientUser) {
+    res.status(404).json({ error: 'Kullanıcı bulunamadı.' });
+    return;
+  }
+
+  const sProf = getTradeProfileNode(store, myId);
+  const rProf = getTradeProfileNode(store, recipientId);
+  if (!sProf.tradeEnabled) {
+    res.status(403).json({ error: 'Önce profilinden takas durumunu Açık yapmalısın.' });
+    return;
+  }
+  if (!rProf.tradeEnabled) {
+    res.status(403).json({ error: 'Takası kapalı olan kullanıcılara teklif gönderilemez.' });
+    return;
+  }
+
+  const activeTrades = (store.trades ?? []).filter((t) => ACTIVE_TRADE_STATUSES.has(t.status));
+  const sStats = computeUserStatsFromVault(senderUser.vault, sProf.completedTrades);
+  const rStats = computeUserStatsFromVault(recipientUser.vault, rProf.completedTrades);
+  const sLocked = computeLockedItemsForUser(myId, activeTrades);
+  const rLocked = computeLockedItemsForUser(recipientId, activeTrades);
+
+  const sv = validateAvailability(senderItems, sStats.tradeableInventory, sLocked);
+  if (!sv.ok) {
+    res.status(400).json({ error: sv.error });
+    return;
+  }
+  const rv = validateAvailability(recipientItems, rStats.tradeableInventory, rLocked);
+  if (!rv.ok) {
+    res.status(400).json({ error: rv.error });
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const trade: TradeRecord = {
+    id: `tr_${crypto.randomBytes(12).toString('hex')}`,
+    senderId: myId,
+    recipientId,
+    initiatorId: myId,
+    senderItems,
+    recipientItems,
+    senderConfirmed: false,
+    recipientConfirmed: false,
+    status: 'pending',
+    note,
+    createdAt: now,
+    updatedAt: now,
+    completedAt: null,
+  };
+  store.trades = [trade, ...(store.trades ?? [])];
+  writeStore(store);
+  res.status(201).json({ ok: true, tradeId: trade.id });
+});
+
+app.post('/api/trade/offers/:id/:action', requireUser, (req, res) => {
+  const r = req as Request & { userSession?: UserSessionRecord; usedCookieAuth?: boolean };
+  if (r.usedCookieAuth && !isTrustedCookieMutationNode(req)) {
+    res.status(403).json({ error: 'Untrusted mutation origin.' });
+    return;
+  }
+  const myId = r.userSession!.userId;
+  const tradeId = req.params.id;
+  const action = req.params.action;
+
+  const store = readStore();
+  const trades = [...(store.trades ?? [])];
+  const idx = trades.findIndex((t) => t.id === tradeId);
+  if (idx === -1) {
+    res.status(404).json({ error: 'Takas bulunamadı.' });
+    return;
+  }
+
+  const trade = trades[idx];
+  if (trade.senderId !== myId && trade.recipientId !== myId) {
+    res.status(403).json({ error: 'Bu takasa erişim yetkin yok.' });
+    return;
+  }
+  if (!ACTIVE_TRADE_STATUSES.has(trade.status)) {
+    res.status(409).json({ error: 'Bu takas artık aktif değil.' });
+    return;
+  }
+
+  const otherId = trade.senderId === myId ? trade.recipientId : trade.senderId;
+
+  if (action === 'decline') {
+    const nextStatus: TradeStatus =
+      trade.initiatorId === myId && trade.status !== 'awaiting_final' ? 'cancelled' : 'declined';
+    trades[idx] = { ...trade, status: nextStatus, updatedAt: new Date().toISOString() };
+    store.trades = trades;
+    writeStore(store);
+    res.json({ ok: true, status: nextStatus });
+    return;
+  }
+
+  if (isBlockedBetweenNode(store, myId, otherId)) {
+    res.status(403).json({ error: 'Engelleme nedeniyle bu takasa devam edilemez.' });
+    return;
+  }
+
+  const users = [...(store.users ?? [])];
+  const sIdx = users.findIndex((u) => u.id === trade.senderId);
+  const rIdx = users.findIndex((u) => u.id === trade.recipientId);
+  if (sIdx === -1 || rIdx === -1) {
+    res.status(404).json({ error: 'Kullanıcı hesabı bulunamadı.' });
+    return;
+  }
+
+  const sProf = getTradeProfileNode(store, trade.senderId);
+  const rProf = getTradeProfileNode(store, trade.recipientId);
+
+  if (action === 'counter') {
+    const nextSenderItems = sanitizeItemSelection(req.body?.senderItems);
+    const nextRecipientItems = sanitizeItemSelection(req.body?.recipientItems);
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 180) : trade.note;
+    if (
+      !nextSenderItems ||
+      !nextRecipientItems ||
+      Object.keys(nextSenderItems).length === 0 ||
+      Object.keys(nextRecipientItems).length === 0
+    ) {
+      res.status(400).json({ error: 'Karşı teklifte her iki tarafta da ürün olmalıdır.' });
+      return;
+    }
+    if (!sProf.tradeEnabled || !rProf.tradeEnabled) {
+      res.status(403).json({ error: 'Taraflardan birinin takas özelliği kapalı.' });
+      return;
+    }
+
+    const activeTrades = trades.filter((t) => ACTIVE_TRADE_STATUSES.has(t.status));
+    const sStats = computeUserStatsFromVault(users[sIdx].vault, sProf.completedTrades);
+    const rStats = computeUserStatsFromVault(users[rIdx].vault, rProf.completedTrades);
+    const sLocked = computeLockedItemsForUser(trade.senderId, activeTrades, trade.id);
+    const rLocked = computeLockedItemsForUser(trade.recipientId, activeTrades, trade.id);
+
+    const sv = validateAvailability(nextSenderItems, sStats.tradeableInventory, sLocked);
+    if (!sv.ok) {
+      res.status(400).json({ error: sv.error });
+      return;
+    }
+    const rv = validateAvailability(nextRecipientItems, rStats.tradeableInventory, rLocked);
+    if (!rv.ok) {
+      res.status(400).json({ error: rv.error });
+      return;
+    }
+
+    trades[idx] = {
+      ...trade,
+      initiatorId: myId,
+      senderItems: nextSenderItems,
+      recipientItems: nextRecipientItems,
+      senderConfirmed: false,
+      recipientConfirmed: false,
+      status: 'countered',
+      note,
+      updatedAt: new Date().toISOString(),
+    };
+    store.trades = trades;
+    writeStore(store);
+    res.json({ ok: true, status: 'countered' });
+    return;
+  }
+
+  if (action === 'accept') {
+    if (trade.status !== 'pending' && trade.status !== 'countered') {
+      res.status(409).json({ error: 'Takas zaten onay aşamasında.' });
+      return;
+    }
+    if (trade.initiatorId === myId) {
+      res.status(400).json({ error: 'Kendi gönderdiğin teklifi karşı taraf kabul etmelidir.' });
+      return;
+    }
+    trades[idx] = {
+      ...trade,
+      status: 'awaiting_final',
+      senderConfirmed: false,
+      recipientConfirmed: false,
+      updatedAt: new Date().toISOString(),
+    };
+    store.trades = trades;
+    writeStore(store);
+    res.json({ ok: true, status: 'awaiting_final' });
+    return;
+  }
+
+  if (action === 'confirm') {
+    if (trade.status !== 'awaiting_final') {
+      res.status(409).json({ error: 'Son onay için önce teklifin kabul edilmesi gerekir.' });
+      return;
+    }
+    const nextSenderConf = trade.senderId === myId ? true : trade.senderConfirmed;
+    const nextRecipConf = trade.recipientId === myId ? true : trade.recipientConfirmed;
+    const now = new Date().toISOString();
+
+    if (!(nextSenderConf && nextRecipConf)) {
+      trades[idx] = {
+        ...trade,
+        senderConfirmed: nextSenderConf,
+        recipientConfirmed: nextRecipConf,
+        updatedAt: now,
+      };
+      store.trades = trades;
+      writeStore(store);
+      res.json({ ok: true, executed: false, status: 'awaiting_final' });
+      return;
+    }
+
+    // BOTH CONFIRMED -> ATOMIC SERVER SWAP
+    const activeTrades = trades.filter((t) => ACTIVE_TRADE_STATUSES.has(t.status));
+    const sStats = computeUserStatsFromVault(users[sIdx].vault, sProf.completedTrades);
+    const rStats = computeUserStatsFromVault(users[rIdx].vault, rProf.completedTrades);
+    const sLocked = computeLockedItemsForUser(trade.senderId, activeTrades, trade.id);
+    const rLocked = computeLockedItemsForUser(trade.recipientId, activeTrades, trade.id);
+
+    const sv = validateAvailability(trade.senderItems, sStats.tradeableInventory, sLocked);
+    if (!sv.ok) {
+      res.status(409).json({ error: sv.error });
+      return;
+    }
+    const rv = validateAvailability(trade.recipientItems, rStats.tradeableInventory, rLocked);
+    if (!rv.ok) {
+      res.status(409).json({ error: rv.error });
+      return;
+    }
+
+    const nextSenderVault = applySwapToVault(users[sIdx].vault, trade.senderItems, trade.recipientItems);
+    const nextRecipVault = applySwapToVault(users[rIdx].vault, trade.recipientItems, trade.senderItems);
+
+    users[sIdx] = { ...users[sIdx], vault: nextSenderVault, updatedAt: now };
+    users[rIdx] = { ...users[rIdx], vault: nextRecipVault, updatedAt: now };
+    trades[idx] = {
+      ...trade,
+      senderConfirmed: true,
+      recipientConfirmed: true,
+      status: 'completed',
+      updatedAt: now,
+      completedAt: now,
+    };
+
+    const profiles = { ...(store.tradeProfiles ?? {}) };
+    profiles[trade.senderId] = {
+      ...sProf,
+      completedTrades: sProf.completedTrades + 1,
+      updatedAt: now,
+    };
+    profiles[trade.recipientId] = {
+      ...rProf,
+      completedTrades: rProf.completedTrades + 1,
+      updatedAt: now,
+    };
+
+    store.users = users;
+    store.trades = trades;
+    store.tradeProfiles = profiles;
+    writeStore(store);
+
+    res.json({
+      ok: true,
+      executed: true,
+      status: 'completed',
+      myVault: myId === trade.senderId ? nextSenderVault : nextRecipVault,
+    });
+    return;
+  }
+
+  res.status(404).json({ error: 'Unknown trade action.' });
+});
+
+app.post('/api/trade/block', requireUser, (req, res) => {
+  const r = req as Request & { userSession?: UserSessionRecord; usedCookieAuth?: boolean };
+  if (r.usedCookieAuth && !isTrustedCookieMutationNode(req)) {
+    res.status(403).json({ error: 'Untrusted mutation origin.' });
+    return;
+  }
+  const myId = r.userSession!.userId;
+  const targetUserId = typeof req.body?.targetUserId === 'string' ? req.body.targetUserId.trim() : '';
+  const blocked = Boolean(req.body?.blocked);
+  if (!targetUserId || targetUserId === myId) {
+    res.status(400).json({ error: 'Geçersiz kullanıcı.' });
+    return;
+  }
+
+  const store = readStore();
+  let blocks = [...(store.tradeBlocks ?? [])];
+  const now = new Date().toISOString();
+
+  if (blocked) {
+    if (!blocks.some((b) => b.blockerId === myId && b.blockedId === targetUserId)) {
+      blocks.push({ blockerId: myId, blockedId: targetUserId, createdAt: now });
+    }
+    store.trades = (store.trades ?? []).map((tr) =>
+      ((tr.senderId === myId && tr.recipientId === targetUserId) ||
+        (tr.senderId === targetUserId && tr.recipientId === myId)) &&
+      ACTIVE_TRADE_STATUSES.has(tr.status)
+        ? { ...tr, status: 'cancelled', updatedAt: now }
+        : tr
+    );
+  } else {
+    blocks = blocks.filter((b) => !(b.blockerId === myId && b.blockedId === targetUserId));
+  }
+
+  store.tradeBlocks = blocks;
+  writeStore(store);
+  res.json({ ok: true, blocked });
+});
+
+app.post('/api/trade/report', requireUser, (req, res) => {
+  const r = req as Request & { userSession?: UserSessionRecord; usedCookieAuth?: boolean };
+  if (r.usedCookieAuth && !isTrustedCookieMutationNode(req)) {
+    res.status(403).json({ error: 'Untrusted mutation origin.' });
+    return;
+  }
+  const myId = r.userSession!.userId;
+  const reportedUserId =
+    typeof req.body?.reportedUserId === 'string' ? req.body.reportedUserId.trim() : '';
+  const tradeId =
+    typeof req.body?.tradeId === 'string' && req.body.tradeId.trim() ? req.body.tradeId.trim() : null;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 80) : '';
+  const details = typeof req.body?.details === 'string' ? req.body.details.trim().slice(0, 600) : '';
+
+  if (!reportedUserId || reportedUserId === myId || !reason) {
+    res.status(400).json({ error: 'Şikayet nedeni ve kullanıcı zorunludur.' });
+    return;
+  }
+
+  const store = readStore();
+  const report: TradeReportRecord = {
+    id: `rep_${crypto.randomBytes(10).toString('hex')}`,
+    reporterId: myId,
+    reportedUserId,
+    tradeId,
+    reason,
+    details,
+    status: 'open',
+    createdAt: new Date().toISOString(),
+  };
+  store.tradeReports = [report, ...(store.tradeReports ?? [])];
+  writeStore(store);
+  res.status(201).json({ ok: true, reportId: report.id });
 });
 
 // --- BURXK ASISTAN (GEMINI SERVER-SIDE) ---
@@ -1138,6 +2244,17 @@ app.post('/api/assistant', async (req, res) => {
   }
 });
 
+const arenaEngine = registerArenaExpress<PersistedStore>({
+  app,
+  readStore,
+  writeStore,
+  requireUser,
+  isTrustedCookieMutation: isTrustedCookieMutationNode,
+  extractBearerToken,
+  extractCookieToken: extractCookieTokenNode,
+  toPublicUser: (u) => toPublicUserNode(u as StoredUser),
+});
+
 // --- VITE DEV MIDDLEWARE / PRODUCTION STATIC ---
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
@@ -1157,7 +2274,10 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = http.createServer(app);
+  arenaEngine.attachWebSocket(httpServer);
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`BURXK server running on http://localhost:${PORT}`);
   });
 }

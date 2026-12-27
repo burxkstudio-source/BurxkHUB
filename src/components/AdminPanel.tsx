@@ -16,8 +16,10 @@ import {
   Plus,
   RotateCcw,
   Settings,
+  Code2,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -32,7 +34,17 @@ import {
   type StorePayload,
 } from '../data/content';
 
-type AdminTab = 'overview' | 'projects' | 'changelog' | 'roadmap' | 'studio' | 'backup';
+type AdminTab = 'overview' | 'projects' | 'changelog' | 'roadmap' | 'users' | 'studio' | 'backup';
+
+interface AdminUserRow {
+  id: string;
+  username: string;
+  verified: boolean;
+  isDeveloper: boolean;
+  bxc: number;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
 
 interface AdminPanelProps {
   open: boolean;
@@ -180,6 +192,12 @@ export function AdminPanel({
   // Backup import state
   const [importText, setImportText] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+
+  // Registered users state
+  const [usersList, setUsersList] = useState<AdminUserRow[]>([]);
+  const [bxcInputs, setBxcInputs] = useState<Record<string, string>>({});
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
 
   const isTr = lang === 'tr';
 
@@ -599,6 +617,74 @@ export function AdminPanel({
     }
   };
 
+  const loadUsers = async () => {
+    if (!token) return;
+    setUsersLoading(true);
+    setUsersError(null);
+    try {
+      const data = (await authedFetch('/api/admin/users')) as { users?: AdminUserRow[] };
+      setUsersList(Array.isArray(data.users) ? data.users : []);
+    } catch (err) {
+      setUsersError((err as Error).message);
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const handleToggleUserBadge = async (
+    user: AdminUserRow,
+    field: 'verified' | 'isDeveloper'
+  ) => {
+    setBusy(true);
+    try {
+      const payload =
+        field === 'verified'
+          ? { verified: !user.verified }
+          : { isDeveloper: !user.isDeveloper };
+      const data = (await authedFetch(`/api/admin/users/${encodeURIComponent(user.id)}/badges`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      })) as { user: AdminUserRow };
+      setUsersList((prev) => prev.map((u) => (u.id === user.id ? data.user : u)));
+      onNotify(
+        isTr
+          ? `@${user.username} rozeti güncellendi.`
+          : `Updated badges for @${user.username}.`
+      );
+    } catch (err) {
+      onNotify((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateUserBxc = async (user: AdminUserRow, mode: 'set' | 'add') => {
+    const raw = (bxcInputs[user.id] ?? '').trim();
+    const amount = Number(raw);
+    if (!raw || !Number.isFinite(amount) || (mode === 'set' && amount < 0)) {
+      onNotify(isTr ? 'Geçerli bir BXC miktarı gir.' : 'Enter a valid BXC amount.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const data = (await authedFetch(`/api/admin/users/${encodeURIComponent(user.id)}/bxc`, {
+        method: 'PUT',
+        body: JSON.stringify({ mode, amount: Math.trunc(amount) }),
+      })) as { user: AdminUserRow };
+      setUsersList((prev) => prev.map((u) => (u.id === user.id ? data.user : u)));
+      setBxcInputs((prev) => ({ ...prev, [user.id]: '' }));
+      onNotify(
+        isTr
+          ? `@${user.username} bakiyesi: ${data.user.bxc.toLocaleString()} BXC`
+          : `@${user.username} balance: ${data.user.bxc.toLocaleString()} BXC`
+      );
+    } catch (err) {
+      onNotify((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const inputClass =
     'w-full rounded-lg border border-white/12 bg-white/[0.04] px-3 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-violet-400/60 focus:bg-white/[0.07] transition-colors';
 
@@ -772,6 +858,7 @@ export function AdminPanel({
                   { id: 'projects', icon: FolderPlus, label: isTr ? 'Projeler' : 'Projects' },
                   { id: 'changelog', icon: History, label: isTr ? 'Günlük' : 'Changelog' },
                   { id: 'roadmap', icon: Plus, label: isTr ? 'Yol Haritası' : 'Roadmap' },
+                  { id: 'users', icon: Users, label: isTr ? 'Kullanıcılar' : 'Users' },
                   { id: 'studio', icon: Settings, label: isTr ? 'Stüdyo & AI' : 'Studio & AI' },
                   { id: 'backup', icon: Database, label: isTr ? 'Yedek & Sıfırla' : 'Backup' },
                 ] as const
@@ -785,6 +872,7 @@ export function AdminPanel({
                     onClick={() => {
                       setActiveTab(item.id);
                       if (item.id !== 'projects') setEditingDraft(null);
+                      if (item.id === 'users') void loadUsers();
                     }}
                     className={`inline-flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                       active
@@ -1703,6 +1791,139 @@ export function AdminPanel({
                       </button>
                     )}
                   </div>
+                </div>
+              )}
+              {/* TAB: USERS & BADGES */}
+              {activeTab === 'users' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-sm font-semibold text-white">
+                        {isTr ? 'Kayıtlı Kullanıcılar & Rozetler' : 'Registered Users & Badges'}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        {isTr
+                          ? 'Kullanıcılara tek tıkla Mavi Tik veya Developer rozeti ver.'
+                          : 'Grant or revoke Blue Tick and Developer badges for registered accounts.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={usersLoading}
+                      onClick={() => void loadUsers()}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.05] px-3 text-xs text-slate-200 hover:bg-white/[0.1] disabled:opacity-50 cursor-pointer"
+                    >
+                      <RotateCcw className={`h-3 w-3 ${usersLoading ? 'animate-spin' : ''}`} />
+                      <span>{isTr ? 'Yenile' : 'Refresh'}</span>
+                    </button>
+                  </div>
+
+                  {usersError && (
+                    <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+                      {usersError}
+                    </div>
+                  )}
+
+                  {usersLoading && usersList.length === 0 ? (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-8 text-center text-xs text-slate-400">
+                      {isTr ? 'Kullanıcılar yükleniyor...' : 'Loading users...'}
+                    </div>
+                  ) : usersList.length === 0 ? (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-8 text-center text-xs text-slate-400">
+                      {isTr ? 'Henüz kayıtlı kullanıcı yok.' : 'No registered users yet.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {usersList.map((u) => (
+                        <div
+                          key={u.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate font-display text-sm font-bold text-white">
+                                @{u.username}
+                              </span>
+                              {u.verified && (
+                                <span className="rounded-full border border-sky-400/40 bg-sky-500/20 px-2 py-0.5 font-mono text-[9.5px] font-bold text-sky-200">
+                                  {isTr ? 'Mavi Tik' : 'Verified'}
+                                </span>
+                              )}
+                              {u.isDeveloper && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-violet-400/40 bg-violet-500/20 px-2 py-0.5 font-mono text-[9.5px] font-bold text-violet-200">
+                                  <Code2 className="h-2.5 w-2.5" />
+                                  Developer
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 font-mono text-[10px] text-slate-400">
+                              {isTr ? 'Kayıt:' : 'Joined:'} {new Date(u.createdAt).toLocaleDateString()}
+                              {u.lastLoginAt
+                                ? ` · ${isTr ? 'Son giriş:' : 'Last:'} ${new Date(u.lastLoginAt).toLocaleDateString()}`
+                                : ''}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/12 px-2.5 font-mono text-[11px] font-semibold tabular-nums text-amber-200">
+                              ◈ {(u.bxc ?? 44).toLocaleString()}
+                            </span>
+                            <input
+                              type="number"
+                              value={bxcInputs[u.id] ?? ''}
+                              onChange={(e) =>
+                                setBxcInputs((prev) => ({ ...prev, [u.id]: e.target.value }))
+                              }
+                              placeholder={isTr ? 'BXC...' : 'BXC...'}
+                              className="h-8 w-24 rounded-lg border border-white/15 bg-black/35 px-2 font-mono text-[11px] text-white placeholder:text-slate-500 outline-none focus:border-amber-400/60"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleUpdateUserBxc(u, 'set')}
+                              className="inline-flex h-8 items-center rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/25 cursor-pointer disabled:opacity-50"
+                            >
+                              {isTr ? 'Ayarla' : 'Set'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleUpdateUserBxc(u, 'add')}
+                              className="inline-flex h-8 items-center rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50"
+                            >
+                              {isTr ? '+Ekle' : '+Add'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleToggleUserBadge(u, 'verified')}
+                              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                u.verified
+                                  ? 'border-sky-400/50 bg-sky-500/25 text-sky-100'
+                                  : 'border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/[0.09]'
+                              }`}
+                            >
+                              <Check className="h-3 w-3" />
+                              <span>{isTr ? 'Mavi Tik' : 'Blue Tick'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleToggleUserBadge(u, 'isDeveloper')}
+                              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[11px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                u.isDeveloper
+                                  ? 'border-violet-400/50 bg-violet-500/25 text-violet-100'
+                                  : 'border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/[0.09]'
+                              }`}
+                            >
+                              <Code2 className="h-3 w-3" />
+                              <span>Developer</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

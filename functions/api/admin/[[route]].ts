@@ -1,7 +1,9 @@
 import {
+  applyAdminBxcUpdate,
   buildDefaultEdgeStore,
   createEdgeSessionToken,
   extractEdgeBearerToken,
+  extractVaultBxc,
   hashPasswordEdge,
   isEdgeSetupRequired,
   jsonResponse,
@@ -106,6 +108,146 @@ export async function onRequest(
   const token = extractEdgeBearerToken(request);
   if (!(await verifyEdgeSessionToken(token, env))) {
     return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  // --- USERS & BADGES (Cloudflare D1) ---
+  if (head === 'users') {
+    if (!env.BURXK_DB) {
+      return jsonResponse(
+        { error: 'BURXK_DB (Cloudflare D1) binding is required to manage users.' },
+        503
+      );
+    }
+    if (method === 'GET' && segments.length === 1) {
+      const result = await env.BURXK_DB.prepare(
+        `SELECT id, username, verified, is_developer, vault_json, created_at, last_login_at
+         FROM burxk_users
+         ORDER BY created_at DESC
+         LIMIT 200`
+      ).all<{
+        id: string;
+        username: string;
+        verified: number;
+        is_developer: number;
+        vault_json: string | null;
+        created_at: string;
+        last_login_at: string | null;
+      }>();
+
+      const users = (result.results ?? []).map((u) => ({
+        id: u.id,
+        username: u.username,
+        verified: Boolean(u.verified),
+        isDeveloper: Boolean(u.is_developer),
+        bxc: extractVaultBxc(u.vault_json),
+        createdAt: u.created_at,
+        lastLoginAt: u.last_login_at,
+      }));
+      return jsonResponse({ users });
+    }
+
+    if (
+      method === 'PUT' &&
+      segments.length === 3 &&
+      segments[2] === 'badges' &&
+      tail
+    ) {
+      const body = await parseJsonBody(request);
+      const existing = await env.BURXK_DB.prepare(
+        'SELECT id, username, verified, is_developer, vault_json, created_at, last_login_at FROM burxk_users WHERE id = ? LIMIT 1'
+      )
+        .bind(tail)
+        .first<{
+          id: string;
+          username: string;
+          verified: number;
+          is_developer: number;
+          vault_json: string | null;
+          created_at: string;
+          last_login_at: string | null;
+        }>();
+      if (!existing) {
+        return jsonResponse({ error: 'User not found.' }, 404);
+      }
+      const nextVerified =
+        typeof body?.verified === 'boolean' ? (body.verified ? 1 : 0) : existing.verified;
+      const nextDeveloper =
+        typeof body?.isDeveloper === 'boolean'
+          ? body.isDeveloper
+            ? 1
+            : 0
+          : existing.is_developer;
+      const now = new Date().toISOString();
+
+      await env.BURXK_DB.prepare(
+        'UPDATE burxk_users SET verified = ?, is_developer = ?, updated_at = ? WHERE id = ?'
+      )
+        .bind(nextVerified, nextDeveloper, now, tail)
+        .run();
+
+      return jsonResponse({
+        user: {
+          id: existing.id,
+          username: existing.username,
+          verified: Boolean(nextVerified),
+          isDeveloper: Boolean(nextDeveloper),
+          bxc: extractVaultBxc(existing.vault_json),
+          createdAt: existing.created_at,
+          lastLoginAt: existing.last_login_at,
+        },
+      });
+    }
+
+    if (
+      method === 'PUT' &&
+      segments.length === 3 &&
+      segments[2] === 'bxc' &&
+      tail
+    ) {
+      const body = await parseJsonBody(request);
+      const mode = body?.mode === 'add' ? 'add' : 'set';
+      const amount = typeof body?.amount === 'number' && Number.isFinite(body.amount) ? body.amount : NaN;
+      if (!Number.isFinite(amount) || (mode === 'set' && amount < 0) || Math.abs(amount) > 9_999_999) {
+        return jsonResponse({ error: 'Invalid BXC amount.' }, 400);
+      }
+      const existing = await env.BURXK_DB.prepare(
+        'SELECT id, username, verified, is_developer, vault_json, created_at, last_login_at FROM burxk_users WHERE id = ? LIMIT 1'
+      )
+        .bind(tail)
+        .first<{
+          id: string;
+          username: string;
+          verified: number;
+          is_developer: number;
+          vault_json: string | null;
+          created_at: string;
+          last_login_at: string | null;
+        }>();
+      if (!existing) {
+        return jsonResponse({ error: 'User not found.' }, 404);
+      }
+      const updatedVault = applyAdminBxcUpdate(existing.vault_json, mode, amount);
+      const now = new Date().toISOString();
+      await env.BURXK_DB.prepare(
+        'UPDATE burxk_users SET vault_json = ?, updated_at = ? WHERE id = ?'
+      )
+        .bind(JSON.stringify(updatedVault), now, tail)
+        .run();
+
+      return jsonResponse({
+        user: {
+          id: existing.id,
+          username: existing.username,
+          verified: Boolean(existing.verified),
+          isDeveloper: Boolean(existing.is_developer),
+          bxc: extractVaultBxc(updatedVault),
+          createdAt: existing.created_at,
+          lastLoginAt: existing.last_login_at,
+        },
+      });
+    }
+
+    return jsonResponse({ error: 'User admin endpoint not found.' }, 404);
   }
 
   // Mutations persist via Cloudflare KV

@@ -19,12 +19,35 @@ export interface KVNamespaceLike {
   put(key: string, value: string): Promise<void>;
 }
 
+export interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results?: T[] }>;
+  run(): Promise<{ success?: boolean }>;
+}
+
+export interface D1DatabaseLike {
+  prepare(query: string): D1PreparedStatementLike;
+  batch?<T = unknown>(statements: D1PreparedStatementLike[]): Promise<T[]>;
+}
+
+export interface UserPublicProfile {
+  id: string;
+  username: string;
+  verified: boolean;
+  isDeveloper: boolean;
+  vault: Record<string, unknown> | null;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
 export interface CfEnv {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   ADMIN_PASSWORD?: string;
   ADMIN_SESSION_SECRET?: string;
   BURXK_KV?: KVNamespaceLike;
+  BURXK_DB?: D1DatabaseLike;
 }
 
 export interface PagesContext<Params extends Record<string, string | string[]> = Record<string, string | string[]>> {
@@ -777,6 +800,7 @@ export async function createEdgeSessionToken(env: CfEnv): Promise<string> {
   const secret = await getSessionSecret(env);
   const now = Date.now();
   const payload = JSON.stringify({
+    role: 'admin',
     iat: now,
     exp: now + SESSION_TTL_MS,
     jti: toHex(crypto.getRandomValues(new Uint8Array(12))),
@@ -809,9 +833,225 @@ export async function verifyEdgeSessionToken(token: string | null, env: CfEnv): 
   if (!constantTimeEqualBytes(sigBytes, expectedSig)) return false;
 
   try {
-    const parsed = JSON.parse(new TextDecoder().decode(payloadBytes)) as { exp?: number };
+    const parsed = JSON.parse(new TextDecoder().decode(payloadBytes)) as {
+      exp?: number;
+      role?: string;
+    };
+    if (parsed.role === 'user') return false;
     return typeof parsed.exp === 'number' && parsed.exp > Date.now();
   } catch {
     return false;
+  }
+}
+
+// --- USER ACCOUNT HELPERS (Cloudflare D1 Compatible) ---
+
+const USER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 365 * 10; // 10 years (stays logged in until logout)
+export const USER_SESSION_COOKIE_NAME = 'burxk_session';
+export const USER_SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 365 * 10;
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function isRequestHttps(request: Request): boolean {
+  const forwarded = request.headers.get('x-forwarded-proto');
+  if (forwarded && forwarded.split(',')[0].trim().toLowerCase() === 'https') return true;
+  try {
+    return new URL(request.url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function extractCookieToken(request: Request, name = USER_SESSION_COOKIE_NAME): string | null {
+  const header = request.headers.get('cookie');
+  if (!header) return null;
+  const pairs = header.split(';');
+  for (const part of pairs) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      const val = part.slice(idx + 1).trim();
+      try {
+        return val ? decodeURIComponent(val) : null;
+      } catch {
+        return val || null;
+      }
+    }
+  }
+  return null;
+}
+
+export function buildUserSessionCookie(token: string, request: Request): string {
+  const secure = isRequestHttps(request) ? '; Secure' : '';
+  return `${USER_SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${USER_SESSION_MAX_AGE_SECONDS}; HttpOnly; SameSite=None; Partitioned${secure}`;
+}
+
+export function clearUserSessionCookie(request: Request): string {
+  const secure = isRequestHttps(request) ? '; Secure' : '';
+  return `${USER_SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=None; Partitioned${secure}`;
+}
+
+export function isTrustedCookieMutation(request: Request): boolean {
+  const xrw = request.headers.get('x-requested-with');
+  const origin = request.headers.get('origin');
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
+  if (origin && host) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (originHost === host.toLowerCase()) return true;
+    } catch {
+      return false;
+    }
+  }
+  return xrw === 'fetch' || xrw === 'XMLHttpRequest';
+}
+
+export function extractVaultBxc(vaultJsonOrObj: string | Record<string, unknown> | null | undefined): number {
+  let obj: Record<string, unknown> | null = null;
+  if (typeof vaultJsonOrObj === 'string') {
+    try {
+      const parsed = JSON.parse(vaultJsonOrObj);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        obj = parsed as Record<string, unknown>;
+      }
+    } catch {
+      obj = null;
+    }
+  } else if (vaultJsonOrObj && typeof vaultJsonOrObj === 'object' && !Array.isArray(vaultJsonOrObj)) {
+    obj = vaultJsonOrObj;
+  }
+  const raw = obj?.bxc;
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 44;
+}
+
+export function applyAdminBxcUpdate(
+  existingVault: string | Record<string, unknown> | null | undefined,
+  mode: 'set' | 'add',
+  amount: number
+): Record<string, unknown> {
+  let base: Record<string, unknown> = {};
+  if (typeof existingVault === 'string') {
+    try {
+      const parsed = JSON.parse(existingVault);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        base = { ...(parsed as Record<string, unknown>) };
+      }
+    } catch {
+      base = {};
+    }
+  } else if (existingVault && typeof existingVault === 'object' && !Array.isArray(existingVault)) {
+    base = { ...existingVault };
+  }
+  const currentBxc = extractVaultBxc(base);
+  const safeAmt = Math.trunc(amount);
+  const nextBxc = Math.min(9_999_999, Math.max(0, mode === 'set' ? safeAmt : currentBxc + safeAmt));
+  return {
+    ...base,
+    version: 2,
+    bxc: nextBxc,
+    updatedAt: Date.now(),
+  };
+}
+
+export async function sha256Hex(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return toHex(new Uint8Array(digest));
+}
+
+export function generateRecoveryCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let raw = '';
+  for (let i = 0; i < 16; i++) {
+    raw += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+  }
+  return `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`;
+}
+
+export function normalizeRecoveryCode(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+}
+
+export function normalizeUsername(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().slice(0, 24);
+}
+
+export function isValidUsername(username: string): boolean {
+  return /^[a-zA-Z0-9_.-]{3,24}$/.test(username);
+}
+
+export function constantTimeEqualHex(a: string, b: string): boolean {
+  return constantTimeEqualStrings(a, b);
+}
+
+export async function createUserSessionToken(
+  userId: string,
+  username: string,
+  env: CfEnv
+): Promise<string> {
+  const secret = await getSessionSecret(env);
+  const now = Date.now();
+  const payload = JSON.stringify({
+    role: 'user',
+    sub: userId,
+    username,
+    iat: now,
+    exp: now + USER_SESSION_TTL_MS,
+    jti: toHex(crypto.getRandomValues(new Uint8Array(12))),
+  });
+  const payloadB64 = toBase64Url(payload);
+  const sig = await signHmacSha256(secret, payloadB64);
+  return `${payloadB64}.${toBase64Url(sig)}`;
+}
+
+export async function verifyUserSessionToken(
+  token: string | null,
+  env: CfEnv
+): Promise<{ userId: string; username: string } | null> {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return null;
+
+  const sigBytes = fromBase64Url(sigB64);
+  const payloadBytes = fromBase64Url(payloadB64);
+  if (!sigBytes || !payloadBytes) return null;
+
+  const secret = await getSessionSecret(env);
+  const expectedSig = await signHmacSha256(secret, payloadB64);
+  if (!constantTimeEqualBytes(sigBytes, expectedSig)) return null;
+
+  try {
+    const parsed = JSON.parse(new TextDecoder().decode(payloadBytes)) as {
+      role?: string;
+      sub?: string;
+      username?: string;
+      exp?: number;
+    };
+    if (
+      parsed.role !== 'user' ||
+      typeof parsed.sub !== 'string' ||
+      typeof parsed.username !== 'string' ||
+      typeof parsed.exp !== 'number' ||
+      parsed.exp <= Date.now()
+    ) {
+      return null;
+    }
+    return { userId: parsed.sub, username: parsed.username };
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeVaultJson(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  try {
+    const str = JSON.stringify(raw);
+    if (str.length > 65_000) return null;
+    return JSON.parse(str) as Record<string, unknown>;
+  } catch {
+    return null;
   }
 }

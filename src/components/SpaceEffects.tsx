@@ -83,7 +83,13 @@ interface Ripple {
   y: number;
 }
 
-export function QuantumRippleLayer({ themeMode }: { themeMode: CosmicThemeMode }) {
+export function QuantumRippleLayer({
+  themeMode,
+  supernovaShock = false,
+}: {
+  themeMode: CosmicThemeMode;
+  supernovaShock?: boolean;
+}) {
   const [ripples, setRipples] = useState<Ripple[]>([]);
   const idRef = useRef(0);
 
@@ -92,53 +98,52 @@ export function QuantumRippleLayer({ themeMode }: { themeMode: CosmicThemeMode }
     if (prefersReduced) return;
 
     const handlePointerDown = (e: PointerEvent) => {
-      // Limit simultaneous rings to keep rendering effortless
       const nextId = ++idRef.current;
       const x = e.clientX;
       const y = e.clientY;
       setRipples((prev) => [...prev.slice(-4), { id: nextId, x, y }]);
       window.setTimeout(() => {
         setRipples((prev) => prev.filter((r) => r.id !== nextId));
-      }, 760);
+      }, 780);
     };
 
     window.addEventListener('pointerdown', handlePointerDown, { passive: true });
     return () => window.removeEventListener('pointerdown', handlePointerDown);
   }, []);
 
-  const rippleStyles: Record<CosmicThemeMode, { border: string; shadow: string }> = {
-    'deep-space': {
-      border: 'rgba(139, 92, 246, 0.78)',
-      shadow: '0 0 22px rgba(56, 189, 248, 0.45), inset 0 0 14px rgba(124, 58, 237, 0.35)',
-    },
-    supernova: {
-      border: 'rgba(251, 146, 60, 0.78)',
-      shadow: '0 0 22px rgba(220, 38, 38, 0.45), inset 0 0 14px rgba(251, 191, 36, 0.35)',
-    },
-    aurora: {
-      border: 'rgba(52, 211, 153, 0.78)',
-      shadow: '0 0 22px rgba(6, 182, 212, 0.45), inset 0 0 14px rgba(16, 185, 129, 0.35)',
-    },
-    quartz: {
-      border: 'rgba(226, 232, 240, 0.75)',
-      shadow: '0 0 22px rgba(125, 211, 252, 0.45), inset 0 0 14px rgba(226, 232, 240, 0.3)',
-    },
-  };
-  const activeStyle = rippleStyles[themeMode] ?? rippleStyles['deep-space'];
+  const borderColor = supernovaShock
+    ? 'rgba(251, 146, 60, 0.92)'
+    : 'rgba(var(--accent-a-rgb), 0.8)';
+  const shadowStyle = supernovaShock
+    ? '0 0 26px rgba(239, 68, 68, 0.55), inset 0 0 16px rgba(251, 191, 36, 0.4)'
+    : '0 0 22px rgba(var(--accent-c-rgb), 0.46), inset 0 0 14px rgba(var(--accent-a-rgb), 0.34)';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[55] overflow-hidden" aria-hidden="true">
       {ripples.map((r) => (
-        <span
-          key={r.id}
-          className="animate-quantum-ripple absolute h-12 w-12 rounded-full border-solid"
-          style={{
-            left: r.x,
-            top: r.y,
-            borderColor: activeStyle.border,
-            boxShadow: activeStyle.shadow,
-          }}
-        />
+        <span key={r.id}>
+          <span
+            className="animate-quantum-ripple absolute h-12 w-12 rounded-full border-solid"
+            style={{
+              left: r.x,
+              top: r.y,
+              borderColor,
+              boxShadow: shadowStyle,
+            }}
+          />
+          {supernovaShock && (
+            <span
+              className="animate-quantum-ripple absolute h-20 w-20 rounded-full border-solid"
+              style={{
+                left: r.x,
+                top: r.y,
+                borderColor: 'rgba(254, 240, 138, 0.85)',
+                boxShadow: '0 0 36px rgba(245, 158, 11, 0.7)',
+                animationDuration: '880ms',
+              }}
+            />
+          )}
+        </span>
       ))}
     </div>
   );
@@ -157,26 +162,7 @@ export function ScanlineOverlay({
 }) {
   if (scanKey === 0) return null;
 
-  const scanColors: Record<CosmicThemeMode, { beam: string; trail: string }> = {
-    'deep-space': {
-      beam: 'rgba(56, 189, 248, 0.85)',
-      trail: 'linear-gradient(to top, rgba(56, 189, 248, 0.2), rgba(124, 58, 237, 0.05) 55%, transparent)',
-    },
-    supernova: {
-      beam: 'rgba(251, 146, 60, 0.85)',
-      trail: 'linear-gradient(to top, rgba(234, 88, 12, 0.22), rgba(220, 38, 38, 0.05) 55%, transparent)',
-    },
-    aurora: {
-      beam: 'rgba(52, 211, 153, 0.85)',
-      trail: 'linear-gradient(to top, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.05) 55%, transparent)',
-    },
-    quartz: {
-      beam: 'rgba(224, 242, 254, 0.85)',
-      trail: 'linear-gradient(to top, rgba(125, 211, 252, 0.2), rgba(226, 232, 240, 0.05) 55%, transparent)',
-    },
-  };
-  const active = scanColors[themeMode] ?? scanColors['deep-space'];
-
+  void themeMode;
   return (
     <div
       key={scanKey}
@@ -184,12 +170,18 @@ export function ScanlineOverlay({
       aria-hidden="true"
     >
       <div className="animate-radar-scan relative h-24 w-full">
-        <div className="absolute inset-0" style={{ background: active.trail }} />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(to top, rgba(var(--accent-c-rgb), 0.22), rgba(var(--accent-a-rgb), 0.06) 55%, transparent)',
+          }}
+        />
         <div
           className="absolute inset-x-0 bottom-0 h-[1.5px]"
           style={{
-            backgroundColor: active.beam,
-            boxShadow: `0 0 18px ${active.beam}, 0 0 36px ${active.beam}`,
+            backgroundColor: 'var(--accent-c)',
+            boxShadow: '0 0 18px var(--accent-c), 0 0 36px var(--accent-a)',
           }}
         />
       </div>
@@ -448,19 +440,40 @@ export function AuroraCursorField({ enabled }: { enabled: boolean }) {
 export function StardustTrailCanvas({
   enabled,
   themeMode,
+  trailMode = 'stardust',
 }: {
   enabled: boolean;
   themeMode: CosmicThemeMode;
+  trailMode?:
+    | 'none'
+    | 'stardust'
+    | 'neon-ribbon'
+    | 'cyber-pixel'
+    | 'comet'
+    | 'supernova-shock'
+    | 'lightning-arc'
+    | 'sakura-petals'
+    | 'prism-shards'
+    | 'energy-pulse'
+    | 'frost-crystals'
+    | 'gold-calligraphy'
+    | 'ember-fire'
+    | 'burxk-sovereign';
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef(themeMode);
+  const modeRef = useRef(trailMode);
 
   useEffect(() => {
     themeRef.current = themeMode;
   }, [themeMode]);
 
   useEffect(() => {
-    if (!enabled) return;
+    modeRef.current = trailMode;
+  }, [trailMode]);
+
+  useEffect(() => {
+    if (!enabled || trailMode === 'none') return;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
     const canvas = canvasRef.current;
@@ -468,11 +481,25 @@ export function StardustTrailCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const paletteMap: Record<CosmicThemeMode, string[]> = {
-      'deep-space': ['196, 181, 253', '125, 211, 252', '255, 255, 255'],
-      supernova: ['254, 240, 138', '251, 146, 60', '248, 113, 113'],
-      aurora: ['110, 231, 183', '103, 232, 249', '236, 253, 245'],
-      quartz: ['248, 250, 252', '186, 230, 253', '203, 213, 225'],
+    let cachedColors: string[] = ['124, 58, 237', '56, 189, 248', '37, 99, 235'];
+    let lastColorRead = 0;
+    const getAccentColors = (now: number): string[] => {
+      if (now - lastColorRead < 250) return cachedColors;
+      lastColorRead = now;
+      if (themeRef.current === 'allah-nur') {
+        cachedColors = ['184, 134, 11', '212, 175, 55', '139, 105, 20'];
+        return cachedColors;
+      }
+      if (themeRef.current === 'ink-paper') {
+        cachedColors = ['24, 24, 27', '180, 83, 9', '82, 82, 91'];
+        return cachedColors;
+      }
+      const cs = getComputedStyle(document.documentElement);
+      const a = cs.getPropertyValue('--accent-a-rgb').trim() || '124, 58, 237';
+      const b = cs.getPropertyValue('--accent-b-rgb').trim() || '37, 99, 235';
+      const c = cs.getPropertyValue('--accent-c-rgb').trim() || '56, 189, 248';
+      cachedColors = [a, c, b];
+      return cachedColors;
     };
 
     interface Spark {
@@ -483,10 +510,18 @@ export function StardustTrailCanvas({
       life: number;
       maxLife: number;
       r: number;
+      rot: number;
       color: string;
+      kind: 'dot' | 'square' | 'petal' | 'shard' | 'ring' | 'flake' | 'diamond' | 'ember';
+    }
+    interface RibbonPt {
+      x: number;
+      y: number;
+      life: number;
     }
 
     const sparks: Spark[] = [];
+    const ribbon: RibbonPt[] = [];
     let lastX = -999;
     let lastY = -999;
 
@@ -499,27 +534,214 @@ export function StardustTrailCanvas({
     resize();
     window.addEventListener('resize', resize);
 
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      const dist = Math.hypot(e.clientX - lastX, e.clientY - lastY);
-      if (dist < 10) return;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      const colors = paletteMap[themeRef.current] ?? paletteMap['deep-space'];
-      if (sparks.length < 48) {
-        sparks.push({
-          x: e.clientX + (Math.random() - 0.5) * 6,
-          y: e.clientY + (Math.random() - 0.5) * 6,
-          vx: (Math.random() - 0.5) * 24,
-          vy: (Math.random() - 0.5) * 24 - 10,
-          life: 0,
-          maxLife: 0.42 + Math.random() * 0.25,
-          r: 1.1 + Math.random() * 1.6,
-          color: colors[Math.floor(Math.random() * colors.length)],
+    const handleCoords = (clientX: number, clientY: number) => {
+      const mode = modeRef.current;
+      const now = performance.now();
+      const colors = getAccentColors(now);
+
+      if (
+        mode === 'neon-ribbon' ||
+        mode === 'comet' ||
+        mode === 'lightning-arc' ||
+        mode === 'gold-calligraphy' ||
+        mode === 'burxk-sovereign'
+      ) {
+        ribbon.push({
+          x: clientX,
+          y: clientY,
+          life: mode === 'lightning-arc' ? 0.24 : mode === 'gold-calligraphy' ? 0.56 : 0.45,
         });
+        if (ribbon.length > 28) ribbon.shift();
+      }
+
+      const dist = Math.hypot(clientX - lastX, clientY - lastY);
+      const minDist =
+        mode === 'comet' || mode === 'ember-fire' || mode === 'burxk-sovereign'
+          ? 5
+          : mode === 'energy-pulse'
+            ? 24
+            : 8;
+      if (dist < minDist) return;
+      lastX = clientX;
+      lastY = clientY;
+
+      if (mode === 'energy-pulse') {
+        if (sparks.length < 30) {
+          sparks.push({
+            x: clientX,
+            y: clientY,
+            vx: 0,
+            vy: 0,
+            life: 0,
+            maxLife: 0.62,
+            r: 8,
+            rot: 0,
+            color: colors[1],
+            kind: 'ring',
+          });
+        }
+        return;
+      }
+
+      if (mode === 'frost-crystals') {
+        if (sparks.length < 72) {
+          sparks.push({
+            x: clientX + (Math.random() - 0.5) * 12,
+            y: clientY + (Math.random() - 0.5) * 12,
+            vx: (Math.random() - 0.5) * 26,
+            vy: 18 + Math.random() * 24,
+            life: 0,
+            maxLife: 0.85,
+            r: 4.5 + Math.random() * 2,
+            rot: Math.random() * Math.PI,
+            color: Math.random() > 0.35 ? '125, 211, 252' : '224, 242, 254',
+            kind: 'flake',
+          });
+        }
+        return;
+      }
+
+      if (mode === 'ember-fire') {
+        for (let k = 0; k < 2; k++) {
+          if (sparks.length >= 88) break;
+          sparks.push({
+            x: clientX + (Math.random() - 0.5) * 10,
+            y: clientY + (Math.random() - 0.5) * 6,
+            vx: (Math.random() - 0.5) * 34,
+            vy: -42 - Math.random() * 52,
+            life: 0,
+            maxLife: 0.62 + Math.random() * 0.25,
+            r: 2.6 + Math.random() * 2.2,
+            rot: 0,
+            color: Math.random() > 0.45 ? '249, 115, 22' : Math.random() > 0.5 ? '253, 224, 71' : '239, 68, 68',
+            kind: 'ember',
+          });
+        }
+        return;
+      }
+
+      if (mode === 'burxk-sovereign') {
+        for (let k = 0; k < 2; k++) {
+          if (sparks.length >= 84) break;
+          sparks.push({
+            x: clientX + (Math.random() - 0.5) * 10,
+            y: clientY + (Math.random() - 0.5) * 10,
+            vx: (Math.random() - 0.5) * 38,
+            vy: (Math.random() - 0.5) * 38 - 10,
+            life: 0,
+            maxLife: 0.72,
+            r: 4.2 + Math.random() * 1.8,
+            rot: Math.random() * Math.PI,
+            color: k % 2 === 0 ? '251, 191, 36' : '232, 121, 249',
+            kind: 'diamond',
+          });
+        }
+        return;
+      }
+
+      if (mode === 'gold-calligraphy') {
+        if (sparks.length < 68) {
+          sparks.push({
+            x: clientX + (Math.random() - 0.5) * 8,
+            y: clientY + (Math.random() - 0.5) * 8,
+            vx: (Math.random() - 0.5) * 20,
+            vy: -14 + (Math.random() - 0.5) * 16,
+            life: 0,
+            maxLife: 0.78,
+            r: 3.2 + Math.random() * 1.5,
+            rot: Math.random() * Math.PI,
+            color: Math.random() > 0.4 ? '212, 175, 55' : '184, 134, 11',
+            kind: 'diamond',
+          });
+        }
+        return;
+      }
+
+      if (
+        mode === 'stardust' ||
+        mode === 'cyber-pixel' ||
+        mode === 'comet' ||
+        mode === 'supernova-shock' ||
+        mode === 'sakura-petals' ||
+        mode === 'prism-shards'
+      ) {
+        const count = mode === 'comet' || mode === 'stardust' ? 2 : 1;
+        for (let k = 0; k < count; k++) {
+          if (sparks.length >= 76) break;
+          const color =
+            mode === 'sakura-petals'
+              ? Math.random() > 0.4
+                ? '244, 114, 182'
+                : '251, 207, 232'
+              : colors[Math.floor(Math.random() * colors.length)];
+          sparks.push({
+            x: clientX + (Math.random() - 0.5) * 9,
+            y: clientY + (Math.random() - 0.5) * 9,
+            vx: (Math.random() - 0.5) * (mode === 'sakura-petals' ? 42 : 30),
+            vy: mode === 'sakura-petals' ? 26 + Math.random() * 24 : (Math.random() - 0.5) * 26 - 12,
+            life: 0,
+            maxLife: mode === 'sakura-petals' ? 0.95 : mode === 'prism-shards' ? 0.72 : 0.58,
+            r:
+              mode === 'cyber-pixel'
+                ? 4.0
+                : mode === 'prism-shards'
+                  ? 5.2
+                  : mode === 'sakura-petals'
+                    ? 4.8
+                    : 2.2 + Math.random() * 1.8,
+            rot: Math.random() * Math.PI * 2,
+            color,
+            kind:
+              mode === 'cyber-pixel'
+                ? 'square'
+                : mode === 'sakura-petals'
+                  ? 'petal'
+                  : mode === 'prism-shards'
+                    ? 'shard'
+                    : 'dot',
+          });
+        }
       }
     };
-    window.addEventListener('pointermove', onMove, { passive: true });
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      handleCoords(e.clientX, e.clientY);
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      handleCoords(e.clientX, e.clientY);
+    };
+
+    const onDown = (e: PointerEvent) => {
+      const m = modeRef.current;
+      if (m !== 'supernova-shock' && m !== 'burxk-sovereign' && m !== 'ember-fire') return;
+      const colors =
+        m === 'burxk-sovereign'
+          ? ['251, 191, 36', '232, 121, 249', '253, 230, 138']
+          : ['251, 191, 36', '249, 115, 22', '239, 68, 68'];
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.25;
+        const spd = 85 + Math.random() * 105;
+        if (sparks.length < 110) {
+          sparks.push({
+            x: e.clientX,
+            y: e.clientY,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0,
+            maxLife: 0.55 + Math.random() * 0.22,
+            r: m === 'burxk-sovereign' ? 4.4 : 2.6 + Math.random() * 1.6,
+            rot: ang,
+            color: colors[i % colors.length],
+            kind: m === 'burxk-sovereign' ? 'diamond' : 'dot',
+          });
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
 
     let raf = 0;
     let last = performance.now();
@@ -527,6 +749,55 @@ export function StardustTrailCanvas({
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      const colors = getAccentColors(now);
+      const mode = modeRef.current;
+
+      for (let i = ribbon.length - 1; i >= 0; i--) {
+        ribbon[i].life -= dt;
+        if (ribbon[i].life <= 0) ribbon.splice(i, 1);
+      }
+
+      if (ribbon.length >= 2) {
+        if (mode === 'lightning-arc') {
+          ctx.strokeStyle = 'rgba(147, 197, 253, 0.9)';
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = 'rgba(96, 165, 250, 0.9)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ribbon.forEach((pt, idx) => {
+            const jx = pt.x + (idx === ribbon.length - 1 ? 0 : (Math.random() - 0.5) * 14);
+            const jy = pt.y + (idx === ribbon.length - 1 ? 0 : (Math.random() - 0.5) * 14);
+            if (idx === 0) ctx.moveTo(jx, jy);
+            else ctx.lineTo(jx, jy);
+          });
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        } else {
+          for (let i = 1; i < ribbon.length; i++) {
+            const p0 = ribbon[i - 1];
+            const p1 = ribbon[i];
+            const ratio = i / ribbon.length;
+            const alpha = Math.max(0, p1.life / 0.45) * ratio * 0.8;
+            const strokeCol =
+              mode === 'gold-calligraphy'
+                ? '212, 175, 55'
+                : mode === 'burxk-sovereign'
+                  ? i % 2 === 0
+                    ? '251, 191, 36'
+                    : '232, 121, 249'
+                  : mode === 'comet' && ratio > 0.7
+                    ? '255,255,255'
+                    : colors[1];
+            ctx.strokeStyle = `rgba(${strokeCol}, ${alpha.toFixed(3)})`;
+            ctx.lineWidth = (mode === 'comet' ? 5.8 : mode === 'gold-calligraphy' ? 3.8 : 3.4) * ratio;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+        }
+      }
 
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
@@ -537,11 +808,84 @@ export function StardustTrailCanvas({
         }
         s.x += s.vx * dt;
         s.y += s.vy * dt;
-        const alpha = (1 - s.life / s.maxLife) * 0.72;
-        ctx.fillStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r * (1 - s.life / (s.maxLife * 1.5)), 0, Math.PI * 2);
-        ctx.fill();
+        s.rot += dt * 4.2;
+        const progress = s.life / s.maxLife;
+        const alpha = (1 - progress) * 0.9;
+
+        if (s.kind === 'ring') {
+          ctx.strokeStyle = `rgba(${s.color}, ${(alpha * 0.8).toFixed(3)})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r + progress * 34, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (s.kind === 'square') {
+          ctx.fillStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+          const size = s.r * (1 - progress * 0.65);
+          ctx.fillRect(s.x - size / 2, s.y - size / 2, size, size);
+        } else if (s.kind === 'petal') {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.rot);
+          ctx.fillStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, s.r * 1.4, s.r * 0.72, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (s.kind === 'shard') {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.rot);
+          ctx.strokeStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -s.r);
+          ctx.lineTo(s.r * 0.8, s.r * 0.65);
+          ctx.lineTo(-s.r * 0.8, s.r * 0.65);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.restore();
+        } else if (s.kind === 'flake') {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.rot * 0.4);
+          ctx.strokeStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 1.25;
+          for (let a = 0; a < 3; a++) {
+            ctx.beginPath();
+            ctx.moveTo(-s.r, 0);
+            ctx.lineTo(s.r, 0);
+            ctx.stroke();
+            ctx.rotate(Math.PI / 3);
+          }
+          ctx.restore();
+        } else if (s.kind === 'diamond') {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.rot * 0.5);
+          const sz = s.r * (1 - progress * 0.5);
+          ctx.fillStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -sz);
+          ctx.lineTo(sz * 0.72, 0);
+          ctx.lineTo(0, sz);
+          ctx.lineTo(-sz * 0.72, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        } else if (s.kind === 'ember') {
+          ctx.fillStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+          ctx.shadowBlur = 8;
+          ctx.shadowColor = `rgba(${s.color}, 0.75)`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r * (1 - progress * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        } else {
+          ctx.fillStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r * (1 - progress * 0.55), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -550,16 +894,18 @@ export function StardustTrailCanvas({
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('pointerdown', onDown);
     };
-  }, [enabled]);
+  }, [enabled, trailMode]);
 
-  if (!enabled) return null;
+  if (!enabled || trailMode === 'none') return null;
 
   return (
     <canvas
       ref={canvasRef}
-      className="pointer-events-none fixed inset-0 z-[54] h-full w-full"
+      className="pointer-events-none fixed inset-0 z-[115] h-full w-full"
       aria-hidden="true"
     />
   );

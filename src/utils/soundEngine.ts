@@ -316,6 +316,167 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.28);
   }
+
+  public playCrystal(): void {
+    const ready = this.ensureSfxReady();
+    if (!ready) return;
+    const { ctx, out } = ready;
+    const now = ctx.currentTime;
+    [880, 1174.66, 1567.98, 2093].forEach((freq, i) => {
+      const start = now + i * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.095, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    });
+  }
+
+  public playCoin(): void {
+    const ready = this.ensureSfxReady();
+    if (!ready) return;
+    const { ctx, out } = ready;
+    const now = ctx.currentTime;
+    [987.77, 1318.51].forEach((freq, i) => {
+      const start = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.09, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + 0.18);
+    });
+  }
+
+  public playRouletteTick(progress = 0): void {
+    const ready = this.ensureSfxReady();
+    if (!ready) return;
+    const { ctx, out } = ready;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    const freq = 520 + (1 - Math.min(1, Math.max(0, progress))) * 340;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.028);
+    gain.gain.setValueAtTime(0.065, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.036);
+  }
+
+  public playReveal(rarity: 'common' | 'rare' | 'epic' | 'mythic'): void {
+    const ready = this.ensureSfxReady();
+    if (!ready) return;
+    const { ctx, out } = ready;
+    const now = ctx.currentTime;
+    const chords: Record<'common' | 'rare' | 'epic' | 'mythic', number[]> = {
+      common: [440, 554.37],
+      rare: [523.25, 659.25, 783.99],
+      epic: [440, 554.37, 659.25, 880, 1108.73],
+      mythic: [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98],
+    };
+    const notes = chords[rarity];
+    const spacing = rarity === 'mythic' ? 0.055 : 0.06;
+    const wave: OscillatorType = rarity === 'mythic' || rarity === 'epic' ? 'triangle' : 'sine';
+    const amp = rarity === 'mythic' ? 0.13 : rarity === 'epic' ? 0.11 : 0.085;
+    const dur = rarity === 'mythic' ? 0.65 : rarity === 'epic' ? 0.45 : 0.28;
+
+    notes.forEach((freq, i) => {
+      const start = now + i * spacing;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(amp, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    });
+  }
+
+  public playCapsuleCharge(): void {
+    const ready = this.ensureSfxReady();
+    if (!ready) return;
+    const { ctx, out } = ready;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc.frequency.setValueAtTime(110, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 1.35);
+    osc2.frequency.setValueAtTime(220, now);
+    osc2.frequency.exponentialRampToValueAtTime(1040, now + 1.35);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(260, now);
+    filter.frequency.exponentialRampToValueAtTime(3400, now + 1.3);
+    filter.Q.setValueAtTime(4.2, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 1.15);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.42);
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + 1.45);
+    osc2.stop(now + 1.45);
+  }
+
+  public playCapsuleShatter(isRare: boolean): void {
+    const ready = this.ensureSfxReady();
+    if (!ready) return;
+    const { ctx, out } = ready;
+    const now = ctx.currentTime;
+
+    // Deep impact thump
+    const boom = ctx.createOscillator();
+    const boomGain = ctx.createGain();
+    boom.type = 'sine';
+    boom.frequency.setValueAtTime(isRare ? 190 : 140, now);
+    boom.frequency.exponentialRampToValueAtTime(34, now + 0.35);
+    boomGain.gain.setValueAtTime(0.24, now);
+    boomGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    boom.connect(boomGain);
+    boomGain.connect(out);
+    boom.start(now);
+    boom.stop(now + 0.4);
+
+    // Crystal glass burst chimes
+    const freqs = isRare ? [880, 1174.66, 1567.98, 2093, 2637] : [784, 1046.5, 1318.51];
+    freqs.forEach((f, i) => {
+      const start = now + i * 0.032;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = isRare ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(f, start);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.04, start + 0.25);
+      gain.gain.setValueAtTime(isRare ? 0.11 : 0.075, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + (isRare ? 0.55 : 0.32));
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(start);
+      osc.stop(start + (isRare ? 0.58 : 0.34));
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

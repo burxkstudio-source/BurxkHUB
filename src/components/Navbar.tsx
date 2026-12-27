@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Award, Command, Globe, Menu, X } from 'lucide-react';
+import { Award, Command, Globe, Menu, PackageOpen, Swords, User, X } from 'lucide-react';
 import { COPY, SOCIAL_LINKS, type Language } from '../data/content';
 
 export function InstagramIcon({ className = 'h-4 w-4' }: { className?: string }) {
@@ -29,6 +29,12 @@ interface NavbarProps {
   onOpenPalette: (tab?: 'commands' | 'achievements') => void;
   unlockedCount: number;
   totalBadges: number;
+  bxc: number;
+  onOpenVault: () => void;
+  onOpenArena: () => void;
+  onOpenProfile: () => void;
+  userVerified?: boolean;
+  userLoggedIn?: boolean;
 }
 
 export function Navbar({
@@ -39,6 +45,12 @@ export function Navbar({
   onOpenPalette,
   unlockedCount,
   totalBadges,
+  bxc,
+  onOpenVault,
+  onOpenArena,
+  onOpenProfile,
+  userVerified = false,
+  userLoggedIn = false,
 }: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -101,16 +113,48 @@ export function Navbar({
 
         {/* Center: Clean typography navigation links */}
         <nav className="hidden md:flex items-center gap-7" aria-label="Primary">
-          {navItems.map((item) => {
+          {navItems.slice(0, 1).map((item) => {
             const isActive = activeSection === item.id;
             return (
               <a
                 key={item.id}
                 href={item.href}
                 className={`relative whitespace-nowrap shrink-0 py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 rounded ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-400 hover:text-slate-100'
+                  isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
+                }`}
+              >
+                {item.label}
+                <span
+                  className={`absolute inset-x-0 -bottom-0.5 h-px bg-gradient-to-r from-violet-400 to-blue-400 transition-opacity duration-200 ${
+                    isActive ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              </a>
+            );
+          })}
+          <button
+            type="button"
+            onClick={onOpenVault}
+            className="relative whitespace-nowrap shrink-0 py-1 text-sm font-semibold text-amber-300 transition-colors duration-200 hover:text-amber-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/70 rounded"
+          >
+            {t.marketplace}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenArena}
+            className="relative inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-1 text-sm font-semibold text-cyan-300 transition-colors duration-200 hover:text-cyan-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 rounded"
+          >
+            <Swords className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.arena}</span>
+          </button>
+          {navItems.slice(1).map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <a
+                key={item.id}
+                href={item.href}
+                className={`relative whitespace-nowrap shrink-0 py-1 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/70 rounded ${
+                  isActive ? 'text-white' : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
                 {item.label}
@@ -124,8 +168,19 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Right: Command Palette, Achievements, TR/EN Toggle & Instagram */}
+        {/* Right: BXC Vault, Command Palette, Achievements, TR/EN Toggle, Profile & Instagram */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenVault}
+            title={lang === 'tr' ? 'Kozmik Kapsül & Pazar' : 'Cosmic Capsule & Market'}
+            aria-label={lang === 'tr' ? 'Kozmik Kapsül & Pazar' : 'Cosmic Capsule & Market'}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/12 px-2.5 font-mono text-[11px] font-semibold text-amber-200 transition-all hover:border-amber-300/60 hover:bg-amber-500/22 cursor-pointer tabular-nums shadow-[0_0_16px_rgba(245,158,11,0.16)]"
+          >
+            <PackageOpen className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            <span>◈ {bxc.toLocaleString()}</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onOpenPalette('commands')}
@@ -168,11 +223,31 @@ export function Navbar({
             href={SOCIAL_LINKS.instagram}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(124,58,237,0.28)] transition-all duration-200 hover:from-violet-500 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(124,58,237,0.42)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            className="hidden lg:inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3.5 text-xs font-semibold text-white shadow-[0_0_20px_rgba(124,58,237,0.28)] transition-all duration-200 hover:from-violet-500 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(124,58,237,0.42)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
           >
             <InstagramIcon className="h-3.5 w-3.5" />
             <span>{t.instagram}</span>
           </a>
+
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            title={lang === 'tr' ? 'BURXK Profil & Hesap' : 'BURXK Profile & Account'}
+            aria-label={lang === 'tr' ? 'BURXK Profil & Hesap' : 'BURXK Profile & Account'}
+            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-all cursor-pointer shrink-0 ${
+              userLoggedIn
+                ? 'border-cyan-400/45 bg-cyan-500/18 text-cyan-200 hover:bg-cyan-500/28'
+                : 'border-white/12 bg-white/[0.04] text-slate-200 hover:border-white/30 hover:bg-white/[0.09] hover:text-white'
+            }`}
+          >
+            <User className="h-4 w-4" aria-hidden="true" />
+            {userVerified && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#05060a] bg-sky-400"
+              />
+            )}
+          </button>
 
           <button
             type="button"
@@ -204,6 +279,41 @@ export function Navbar({
                 {item.label}
               </a>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenVault();
+              }}
+              className="mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-amber-400/35 bg-amber-500/15 px-4 font-mono text-xs font-semibold text-amber-200"
+            >
+              <PackageOpen className="h-4 w-4" />
+              <span>
+                {t.marketplace} · ◈ {bxc.toLocaleString()}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenArena();
+              }}
+              className="mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-4 font-mono text-xs font-semibold text-cyan-200"
+            >
+              <Swords className="h-4 w-4" />
+              <span>{t.arena}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenProfile();
+              }}
+              className="mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-500/12 px-4 text-xs font-semibold text-cyan-200"
+            >
+              <User className="h-4 w-4" />
+              <span>{lang === 'tr' ? 'Profil & Hesap' : 'Profile & Account'}</span>
+            </button>
             <a
               href={SOCIAL_LINKS.instagram}
               target="_blank"
