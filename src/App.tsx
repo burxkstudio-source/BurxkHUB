@@ -1442,7 +1442,7 @@ export default function App() {
           userLoggedIn={Boolean(authUser)}
         />
 
-        <main className="relative z-10">
+        <main id="burxk-main" className="relative z-10">
           {studioNotice && (
             <div className="mx-auto max-w-6xl px-5 pt-20 sm:px-6 lg:px-8">
               <div className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-center font-mono text-xs text-slate-100 backdrop-blur-xl">
@@ -1484,7 +1484,7 @@ export default function App() {
                     <a
                       href="#projects"
                       onClick={handleWarpExplore}
-                      className="inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
+                      className="keep-light inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98] whitespace-nowrap"
                       style={{
                         background:
                           'linear-gradient(120deg, var(--accent-a) 0%, var(--accent-b) 100%)',
@@ -1529,7 +1529,7 @@ export default function App() {
                 <div
                   onMouseMove={handleSpotlightMove}
                   style={{ ['--glow-strength' as string]: glowStrength }}
-                  className="glass-spotlight animate-float-slow relative flex min-h-[300px] w-full flex-col overflow-hidden rounded-2xl lg:min-h-[390px]"
+                  className="dark-surface glass-spotlight animate-float-slow relative flex min-h-[300px] w-full flex-col overflow-hidden rounded-2xl lg:min-h-[390px]"
                 >
                   <div className="absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1 rounded-lg border border-white/12 bg-black/50 p-1 backdrop-blur-md">
                     <button
@@ -1570,6 +1570,7 @@ export default function App() {
                         motionEnabled={cosmicSettings.motionEnabled}
                         themeMode={effectiveThemeMode}
                         object3d={equipped.object3d}
+                        forceDarkBg
                       />
                     </div>
                   ) : !heroImageError ? (
@@ -1701,7 +1702,7 @@ export default function App() {
                       }}
                       className={`inline-flex h-9 items-center gap-2 rounded-lg px-3.5 text-xs font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
-                          ? 'bg-gradient-to-r from-[var(--accent-a)] to-[var(--accent-b)] text-white shadow-sm'
+                          ? 'keep-light bg-gradient-to-r from-[var(--accent-a)] to-[var(--accent-b)] text-white shadow-sm'
                           : 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-100'
                       }`}
                     >
@@ -1970,7 +1971,7 @@ export default function App() {
         </main>
 
         {/* 7. FOOTER */}
-        <footer className="relative z-10 border-t border-white/[0.08] bg-[#05060a]/75 backdrop-blur-xl">
+        <footer id="burxk-footer" className="relative z-10 border-t border-white/[0.08] bg-[#05060a]/75 backdrop-blur-xl">
           <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
             <div className="space-y-1">
               <p className="font-display text-sm font-semibold text-white">

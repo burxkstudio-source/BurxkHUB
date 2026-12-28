@@ -921,7 +921,7 @@ export function HorizonDivider() {
       className="relative mx-auto max-w-6xl px-5 sm:px-6 lg:px-8"
       aria-hidden="true"
     >
-      <div className="relative h-px w-full overflow-hidden bg-gradient-to-r from-transparent via-white/12 to-transparent">
+      <div className="relative h-px w-full overflow-hidden bg-gradient-to-r from-transparent via-[var(--card-border)] to-transparent">
         <div
           className="animate-horizon-sweep absolute inset-y-0 left-0 w-1/4"
           style={{

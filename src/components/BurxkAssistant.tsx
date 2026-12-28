@@ -345,7 +345,7 @@ export function BurxkAssistant({
         type="button"
         onClick={() => onOpenChange(true)}
         aria-label={t.openButton}
-        className="group fixed right-5 bottom-[4.25rem] z-40 inline-flex h-11 items-center gap-2.5 rounded-full border border-white/25 px-4 text-xs font-semibold text-white backdrop-blur-xl transition-all duration-200 hover:scale-[1.04] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        className="keep-light group fixed right-5 bottom-[4.25rem] z-40 inline-flex h-11 items-center gap-2.5 rounded-full border border-white/25 px-4 text-xs font-semibold text-white backdrop-blur-xl transition-all duration-200 hover:scale-[1.04] active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         style={{
           background:
             'linear-gradient(120deg, var(--accent-a) 0%, var(--accent-b) 100%)',

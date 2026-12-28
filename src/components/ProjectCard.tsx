@@ -110,7 +110,7 @@ export function ProjectCard({
       />
 
       {/* Visual Artwork Container with inner parallax */}
-      <div className="relative z-10 aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[#090c14]">
+      <div className="dark-surface relative z-10 aspect-[16/10] w-full overflow-hidden border-b border-white/[0.06] bg-[#090c14]">
         <div
           ref={mediaRef}
           className="h-full w-full transition-transform duration-300 ease-out will-change-transform"
@@ -234,7 +234,7 @@ export function ProjectCard({
             href={project.primaryUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[var(--accent-a)] to-[var(--accent-b)] px-4 text-xs font-semibold text-white transition-all duration-200 hover:brightness-110 hover:shadow-[0_0_20px_rgba(var(--accent-a-rgb),0.4)] active:scale-[0.985] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="keep-light inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-r from-[var(--accent-a)] to-[var(--accent-b)] px-4 text-xs font-semibold text-white transition-all duration-200 hover:brightness-110 hover:shadow-[0_0_20px_rgba(var(--accent-a-rgb),0.4)] active:scale-[0.985] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <span>{project.primaryCta[lang]}</span>
             <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

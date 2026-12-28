@@ -82,6 +82,7 @@ export function Navbar({
 
   return (
     <header
+      id="burxk-navbar"
       className={`fixed inset-x-0 top-0 z-40 transition-all duration-300 ${
         scrolled
           ? 'border-b border-white/[0.08] bg-[#05060a]/78 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.45)]'
@@ -245,7 +246,7 @@ export function Navbar({
             rel="noopener noreferrer"
             title={t.instagram}
             aria-label={t.instagram}
-            className="hidden 2xl:inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs font-semibold text-white shadow-[0_0_20px_rgba(124,58,237,0.28)] transition-all duration-200 hover:from-violet-500 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(124,58,237,0.42)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+            className="keep-light hidden 2xl:inline-flex h-9 items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs font-semibold text-white shadow-[0_0_20px_rgba(124,58,237,0.28)] transition-all duration-200 hover:from-violet-500 hover:to-blue-500 hover:shadow-[0_0_26px_rgba(124,58,237,0.42)] active:scale-[0.98] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
           >
             <InstagramIcon className="h-3.5 w-3.5" />
             <span>{t.instagram}</span>
@@ -265,7 +266,10 @@ export function Navbar({
 
       {/* Mobile / Tablet Dropdown Navigation */}
       {mobileOpen && (
-        <div className="lg:hidden border-t border-white/[0.08] bg-[#070910]/95 backdrop-blur-xl animate-backdrop-fade">
+        <div
+          id="burxk-mobile-nav"
+          className="lg:hidden border-t border-white/[0.08] bg-[#070910]/95 backdrop-blur-xl animate-backdrop-fade"
+        >
           <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-5 py-4" aria-label="Mobile">
             <div className="mb-2 flex items-center gap-2 font-mono text-[11px] text-emerald-300/90">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-status-blink" />
@@ -321,7 +325,7 @@ export function Navbar({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setMobileOpen(false)}
-              className="mt-2 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 text-sm font-semibold text-white"
+              className="keep-light mt-2 inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-blue-600 px-4 text-sm font-semibold text-white"
             >
               <InstagramIcon className="h-4 w-4" />
               <span>{t.instagram}</span>

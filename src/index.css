@@ -60,12 +60,12 @@
   --cosmic-bg: #f4efe4;
   --cosmic-text: #18181b;
   --cosmic-muted: #52525b;
-  --card-bg: rgba(255, 252, 245, 0.84);
-  --card-bg-hover: rgba(255, 255, 255, 0.96);
-  --card-border: rgba(24, 24, 27, 0.14);
-  --header-bg: rgba(244, 239, 228, 0.88);
-  --accent-a: #18181b; --accent-b: #b45309; --accent-c: #d97706;
-  --accent-a-rgb: 24, 24, 27; --accent-b-rgb: 180, 83, 9; --accent-c-rgb: 217, 119, 6;
+  --card-bg: rgba(255, 252, 245, 0.90);
+  --card-bg-hover: rgba(255, 255, 255, 0.98);
+  --card-border: rgba(24, 24, 27, 0.16);
+  --header-bg: rgba(244, 239, 228, 0.92);
+  --accent-a: #18181b; --accent-b: #b45309; --accent-c: #92400e;
+  --accent-a-rgb: 24, 24, 27; --accent-b-rgb: 180, 83, 9; --accent-c-rgb: 146, 64, 14;
   --prism-1: rgba(24, 24, 27, 0.55); --prism-2: rgba(180, 83, 9, 0.55); --prism-3: rgba(217, 119, 6, 0.45);
   --laser-gradient: linear-gradient(90deg, #18181b 0%, #b45309 60%, #d97706 100%);
   --laser-tip: #b45309; --laser-glow: rgba(180, 83, 9, 0.55);
@@ -336,11 +336,12 @@
 [data-cosmic-theme="allah-nur"] {
   --cosmic-bg: #fcfaf4;
   --cosmic-text: #1f1a12;
-  --cosmic-muted: #6b5a3d;
-  --card-bg: rgba(255, 253, 248, 0.88);
-  --card-border: rgba(184, 134, 11, 0.36);
-  --accent-a: #b8860b; --accent-b: #d4af37; --accent-c: #8b6914;
-  --accent-a-rgb: 184, 134, 11; --accent-b-rgb: 212, 175, 55; --accent-c-rgb: 139, 105, 20;
+  --cosmic-muted: #5c492c;
+  --card-bg: rgba(255, 253, 248, 0.93);
+  --card-bg-hover: rgba(255, 255, 252, 0.98);
+  --card-border: rgba(168, 121, 10, 0.36);
+  --accent-a: #8f6408; --accent-b: #b48312; --accent-c: #785006;
+  --accent-a-rgb: 143, 100, 8; --accent-b-rgb: 180, 131, 18; --accent-c-rgb: 120, 80, 6;
   --prism-1: rgba(212, 175, 55, 0.9); --prism-2: rgba(184, 134, 11, 0.82); --prism-3: rgba(246, 224, 152, 0.88);
   --laser-gradient: linear-gradient(90deg, #8b6914 0%, #d4af37 50%, #f5e19e 100%);
   --laser-tip: #b8860b; --laser-glow: rgba(212, 175, 55, 0.92);
@@ -361,7 +362,13 @@
 [data-surface="paper"] .glass-spotlight {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05), 0 10px 24px -18px rgba(24, 24, 27, 0.22);
+  background: var(--card-bg);
+  border-color: var(--card-border);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 12px 28px -18px rgba(24, 24, 27, 0.24);
+}
+[data-surface="paper"] .glass-spotlight:hover {
+  background: var(--card-bg-hover);
+  border-color: rgba(24, 24, 27, 0.28);
 }
 
 [data-surface="blueprint"] .glass-spotlight {
@@ -396,62 +403,236 @@
 }
 
 [data-surface="gold-filigree"] .glass-spotlight {
-  background: rgba(255, 253, 247, 0.9);
-  border-color: rgba(184, 134, 11, 0.42);
+  background: rgba(255, 253, 247, 0.94);
+  border-color: rgba(168, 121, 10, 0.42);
   box-shadow:
     inset 0 0 0 1px rgba(212, 175, 55, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     0 12px 32px -18px rgba(139, 105, 20, 0.35);
 }
+[data-surface="gold-filigree"] .glass-spotlight:hover {
+  background: rgba(255, 255, 252, 0.98);
+  border-color: rgba(143, 100, 8, 0.62);
+}
 
-/* Legible text adaptation for light Ink & Paper + Nur-u İlahi themes */
-[data-cosmic-theme="ink-paper"] .text-white,
-[data-cosmic-theme="ink-paper"] .text-slate-100,
-[data-cosmic-theme="ink-paper"] .text-slate-200 {
+/* =========================================================================
+   LEGIBLE TEXT, ACCENTS & BORDERS FOR LIGHT THEMES (Ink & Paper + Nur-u İlahi)
+   Strictly scoped to main page shells so dark modals, dark media overlays,
+   and gradient white-text CTAs retain crisp contrast.
+   ========================================================================= */
+
+/* Ink & Paper primary, secondary, muted text */
+[data-cosmic-theme="ink-paper"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-white,
+  [class^="text-white/"],
+  [class*=" text-white/"],
+  .text-slate-100,
+  [class^="text-slate-100/"],
+  [class*=" text-slate-100/"],
+  .text-slate-200,
+  [class^="text-slate-200/"],
+  [class*=" text-slate-200/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
   color: #18181b;
 }
 
-[data-cosmic-theme="ink-paper"] .text-slate-300,
-[data-cosmic-theme="ink-paper"] .text-slate-400 {
+[data-cosmic-theme="ink-paper"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-slate-300,
+  [class^="text-slate-300/"],
+  [class*=" text-slate-300/"],
+  .text-slate-400,
+  [class^="text-slate-400/"],
+  [class*=" text-slate-400/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #3f3f46;
+}
+
+[data-cosmic-theme="ink-paper"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-slate-500,
+  [class^="text-slate-500/"],
+  [class*=" text-slate-500/"],
+  .text-slate-600
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
   color: #52525b;
 }
 
-[data-cosmic-theme="ink-paper"] .text-slate-500 {
-  color: #71717a;
+/* Ink & Paper hover states */
+[data-cosmic-theme="ink-paper"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .hover\:text-white,
+  .hover\:text-slate-100,
+  .hover\:text-violet-200,
+  .hover\:text-amber-200,
+  .hover\:text-cyan-200,
+  .hover\:text-emerald-200
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *):hover {
+  color: #09090b;
 }
 
-[data-cosmic-theme="ink-paper"] header {
-  background-color: rgba(244, 239, 228, 0.9) !important;
-  border-color: rgba(24, 24, 27, 0.12) !important;
+/* Nur-u İlahi primary, secondary, muted text */
+[data-cosmic-theme="allah-nur"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-white,
+  [class^="text-white/"],
+  [class*=" text-white/"],
+  .text-slate-100,
+  [class^="text-slate-100/"],
+  [class*=" text-slate-100/"],
+  .text-slate-200,
+  [class^="text-slate-200/"],
+  [class*=" text-slate-200/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #1f190e;
 }
 
-[data-cosmic-theme="allah-nur"] .text-white,
-[data-cosmic-theme="allah-nur"] .text-slate-100,
-[data-cosmic-theme="allah-nur"] .text-slate-200 {
-  color: #20190f;
+[data-cosmic-theme="allah-nur"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-slate-300,
+  [class^="text-slate-300/"],
+  [class*=" text-slate-300/"],
+  .text-slate-400,
+  [class^="text-slate-400/"],
+  [class*=" text-slate-400/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #4a3a22;
 }
 
-[data-cosmic-theme="allah-nur"] .text-slate-300,
-[data-cosmic-theme="allah-nur"] .text-slate-400 {
-  color: #635133;
+[data-cosmic-theme="allah-nur"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-slate-500,
+  [class^="text-slate-500/"],
+  [class*=" text-slate-500/"],
+  .text-slate-600
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #6b5431;
 }
 
-[data-cosmic-theme="allah-nur"] .text-slate-500 {
-  color: #87714a;
+[data-cosmic-theme="allah-nur"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .hover\:text-white,
+  .hover\:text-slate-100,
+  .hover\:text-violet-200,
+  .hover\:text-amber-200,
+  .hover\:text-cyan-200,
+  .hover\:text-emerald-200
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *):hover {
+  color: #140f07;
 }
 
-[data-cosmic-theme="allah-nur"] header {
-  background-color: rgba(252, 250, 244, 0.92) !important;
-  border-color: rgba(184, 134, 11, 0.28) !important;
+/* Light-mode pastel accent colors -> high-contrast deep jewel/earth tones */
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-amber-100, .text-amber-200, .text-amber-300,
+  [class^="text-amber-200/"], [class*=" text-amber-200/"],
+  [class^="text-amber-300/"], [class*=" text-amber-300/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #7c4a03;
+}
+
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-cyan-100, .text-cyan-200, .text-cyan-300,
+  [class^="text-cyan-300/"], [class*=" text-cyan-300/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #0e7490;
+}
+
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-violet-200, .text-violet-300, .text-indigo-300,
+  [class^="text-violet-200/"], [class*=" text-violet-200/"],
+  [class^="text-violet-300/"], [class*=" text-violet-300/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #5b21b6;
+}
+
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-blue-200, .text-blue-300, .text-sky-200, .text-sky-300,
+  [class^="text-blue-300/"], [class*=" text-blue-300/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #1d4ed8;
+}
+
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-emerald-100, .text-emerald-200, .text-emerald-300,
+  [class^="text-emerald-300/"], [class*=" text-emerald-300/"]
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #047857;
+}
+
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) :is(#burxk-navbar, #burxk-main, #burxk-footer) :is(
+  .text-rose-200, .text-rose-300
+):not(.keep-light):not(.keep-light *):not(.dark-surface):not(.dark-surface *) {
+  color: #be123c;
+}
+
+/* Placeholders, borders, subtle translucent fills & select menus on light themes */
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) :is(#burxk-navbar, #burxk-main, #burxk-footer) input::placeholder {
+  color: #6b7280;
+  opacity: 1;
+}
+
+[data-cosmic-theme="ink-paper"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is([class^="border-white/"], [class*=" border-white/"]):not(.keep-light):not(.dark-surface):not(.dark-surface *) {
+  border-color: rgba(24, 24, 27, 0.16);
+}
+
+[data-cosmic-theme="allah-nur"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is([class^="border-white/"], [class*=" border-white/"]):not(.keep-light):not(.dark-surface):not(.dark-surface *) {
+  border-color: rgba(168, 121, 10, 0.28);
+}
+
+[data-cosmic-theme="ink-paper"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is([class^="bg-white/"], [class*=" bg-white/"]):not(.keep-light):not(.dark-surface):not(.dark-surface *) {
+  background-color: rgba(24, 24, 27, 0.055);
+}
+[data-cosmic-theme="ink-paper"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is([class^="bg-white/"], [class*=" bg-white/"]):not(.keep-light):not(.dark-surface):not(.dark-surface *):hover {
+  background-color: rgba(24, 24, 27, 0.11);
+}
+
+[data-cosmic-theme="allah-nur"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is([class^="bg-white/"], [class*=" bg-white/"]):not(.keep-light):not(.dark-surface):not(.dark-surface *) {
+  background-color: rgba(168, 121, 10, 0.08);
+}
+[data-cosmic-theme="allah-nur"] :is(#burxk-navbar, #burxk-main, #burxk-footer) :is([class^="bg-white/"], [class*=" bg-white/"]):not(.keep-light):not(.dark-surface):not(.dark-surface *):hover {
+  background-color: rgba(168, 121, 10, 0.15);
+}
+
+/* Light-theme navbar pills borders for readability */
+:is([data-cosmic-theme="ink-paper"], [data-cosmic-theme="allah-nur"]) #burxk-navbar :is([class*="border-amber-"], [class*="border-cyan-"]) {
+  border-color: rgba(146, 64, 14, 0.35);
+}
+
+/* Navbar, mobile dropdown, sort select & footer surfaces */
+[data-cosmic-theme="ink-paper"] #burxk-navbar {
+  background-color: rgba(244, 239, 228, 0.92) !important;
+  border-color: rgba(24, 24, 27, 0.14) !important;
+  box-shadow: 0 6px 24px -14px rgba(24, 24, 27, 0.16) !important;
+}
+[data-cosmic-theme="ink-paper"] #burxk-mobile-nav {
+  background-color: rgba(248, 244, 234, 0.98) !important;
+  border-color: rgba(24, 24, 27, 0.14) !important;
+}
+[data-cosmic-theme="ink-paper"] #burxk-footer {
+  background-color: rgba(240, 234, 220, 0.94) !important;
+  border-color: rgba(24, 24, 27, 0.14) !important;
+}
+[data-cosmic-theme="ink-paper"] #burxk-main select,
+[data-cosmic-theme="ink-paper"] #burxk-main select option {
+  background-color: #faf6ec !important;
+  color: #18181b !important;
+  border-color: rgba(24, 24, 27, 0.18) !important;
+}
+
+[data-cosmic-theme="allah-nur"] #burxk-navbar {
+  background-color: rgba(252, 250, 244, 0.94) !important;
+  border-color: rgba(168, 121, 10, 0.3) !important;
   box-shadow: 0 6px 24px -14px rgba(139, 105, 20, 0.22) !important;
 }
-
-[data-cosmic-theme="allah-nur"] footer {
-  background-color: rgba(249, 244, 232, 0.94) !important;
-  border-color: rgba(184, 134, 11, 0.26) !important;
+[data-cosmic-theme="allah-nur"] #burxk-mobile-nav {
+  background-color: rgba(253, 250, 242, 0.98) !important;
+  border-color: rgba(168, 121, 10, 0.28) !important;
+}
+[data-cosmic-theme="allah-nur"] #burxk-footer {
+  background-color: rgba(249, 244, 232, 0.95) !important;
+  border-color: rgba(168, 121, 10, 0.28) !important;
+}
+[data-cosmic-theme="allah-nur"] #burxk-main select,
+[data-cosmic-theme="allah-nur"] #burxk-main select option {
+  background-color: #fcfaf4 !important;
+  color: #1f190e !important;
+  border-color: rgba(168, 121, 10, 0.34) !important;
 }
 
-/* Keep light-theme dark badges/CTAs readable */
+/* Keep white text on saturated CTAs and dark hero/media stages */
 [data-cosmic-theme="ink-paper"] .keep-light,
 [data-cosmic-theme="allah-nur"] .keep-light {
   color: #fafafa !important;
@@ -717,10 +898,10 @@
 .glass-spotlight {
   position: relative;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--card-bg, rgba(255, 255, 255, 0.03));
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--card-border, rgba(255, 255, 255, 0.08));
   transition: border-color 240ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
     background-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -778,8 +959,8 @@
 }
 
 .glass-spotlight:hover {
-  background: rgba(255, 255, 255, 0.048);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: var(--card-bg-hover, rgba(255, 255, 255, 0.048));
+  border-color: var(--card-border, rgba(255, 255, 255, 0.16));
 }
 
 /* Perspective 3D Card tilt container */

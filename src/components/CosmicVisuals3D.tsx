@@ -54,6 +54,7 @@ interface TesseractProps {
   compact?: boolean;
   themeMode?: CosmicThemeMode;
   object3d?: Object3DId;
+  forceDarkBg?: boolean;
 }
 
 export function Tesseract3DCanvas({
@@ -62,6 +63,7 @@ export function Tesseract3DCanvas({
   compact = false,
   themeMode = 'deep-space',
   object3d = 'tesseract',
+  forceDarkBg = false,
 }: TesseractProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const themeRef = useRef(themeMode);
@@ -261,7 +263,8 @@ export function Tesseract3DCanvas({
           ctx.stroke();
         }
         for (const pt of pts) {
-          ctx.fillStyle = `rgba(${pal.nodeDot}, 0.9)`;
+          const dotRgb = forceDarkBg || !pal.isLight ? '240, 249, 255' : '24, 24, 27';
+          ctx.fillStyle = `rgba(${dotRgb}, 0.9)`;
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, 1.8 * pt.p, 0, Math.PI * 2);
           ctx.fill();
@@ -564,7 +567,7 @@ export function Tesseract3DCanvas({
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       ro.disconnect();
     };
-  }, [motionEnabled, compact]);
+  }, [motionEnabled, compact, forceDarkBg]);
 
   return (
     <canvas
@@ -1003,6 +1006,13 @@ export function CosmicLabSection({
 }: CosmicLabSectionProps) {
   const t = COPY[lang].lab;
   const [activeSpotlight, setActiveSpotlight] = useState<string | null>(null);
+  const isLightTheme = Boolean(getThemeMetaByMode(themeMode).isLight);
+  const stageClass = isLightTheme
+    ? 'relative z-10 h-64 w-full border-b border-stone-900/12 bg-[#f3ecdc]/85'
+    : 'relative z-10 h-64 w-full border-b border-white/[0.06] bg-black/30';
+  const badgeClass = isLightTheme
+    ? 'pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-stone-900/15 bg-white/88 px-2.5 py-1 font-mono text-[10px] text-stone-800 backdrop-blur-md shadow-sm'
+    : 'pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur-md';
 
   const handleMove = (e: MouseEvent<HTMLElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -1050,14 +1060,14 @@ export function CosmicLabSection({
           style={{ ['--glow-strength' as string]: glowStrength }}
           className="glass-spotlight flex flex-col rounded-2xl overflow-hidden"
         >
-          <div className="relative z-10 h-64 w-full bg-black/30 border-b border-white/[0.06]">
+          <div className={stageClass}>
             <Tesseract3DCanvas
               motionEnabled={motionEnabled}
               compact
               themeMode={themeMode}
               object3d={object3d}
             />
-            <span className="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur-md">
+            <span className={badgeClass}>
               <Move3d className="h-3 w-3" style={{ color: 'var(--accent-c)' }} aria-hidden="true" />
               <span>{object3dInteraction ?? t.dragHint}</span>
             </span>
@@ -1086,14 +1096,14 @@ export function CosmicLabSection({
           style={{ ['--glow-strength' as string]: glowStrength }}
           className="glass-spotlight flex flex-col rounded-2xl overflow-hidden"
         >
-          <div className="relative z-10 h-64 w-full bg-black/30 border-b border-white/[0.06]">
+          <div className={stageClass}>
             <OrbitalGravity3DCanvas
               motionEnabled={motionEnabled}
               projects={projects}
               onSelectProject={onSelectProject}
               themeMode={themeMode}
             />
-            <span className="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur-md">
+            <span className={badgeClass}>
               <Radio className="h-3 w-3" style={{ color: 'var(--accent-a)' }} aria-hidden="true" />
               <span>{t.clickHint}</span>
             </span>
@@ -1122,9 +1132,9 @@ export function CosmicLabSection({
           style={{ ['--glow-strength' as string]: glowStrength }}
           className="glass-spotlight flex flex-col rounded-2xl overflow-hidden"
         >
-          <div className="relative z-10 h-64 w-full bg-black/30 border-b border-white/[0.06]">
+          <div className={stageClass}>
             <HoloWave3DCanvas motionEnabled={motionEnabled} themeMode={themeMode} />
-            <span className="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/50 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur-md">
+            <span className={badgeClass}>
               <Waves className="h-3 w-3" style={{ color: 'var(--accent-b)' }} aria-hidden="true" />
               <span>{t.hoverHint}</span>
             </span>
