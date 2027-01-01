@@ -158,8 +158,8 @@ export const IMAGE_PRESETS = [
   },
   {
     id: 'burakai',
-    label: { tr: 'BurakAI Optik', en: 'BurakAI Optics' },
-    url: '/src/assets/images/project_burakai_ultra_1798364395977.jpg',
+    label: { tr: 'BurakAI Optik (Beyaz)', en: 'BurakAI Optics (Light)' },
+    url: '/src/assets/images/project_burakai_white_1798829917808.jpg',
   },
 ] as const;
 
@@ -169,7 +169,7 @@ export const SOCIAL_LINKS = {
   github: 'https://github.com/burxkstudio-source',
   githubRepo: 'https://github.com/burxkstudio-source/Burxk-Customize',
   itch: 'https://burxk-studio.itch.io/thelastlesson',
-  burakai: 'https://burakai.vercel.app',
+  burakai: 'https://burakai.pages.dev',
 } as const;
 
 export const HERO_IMAGE = '/src/assets/images/hero_cosmic_prism_1798364394803.jpg';
@@ -448,12 +448,12 @@ export const PROJECTS: ProjectItem[] = [
       tr: 'Hızlı erişim, akıcı arayüz ve günlük üretkenlik odaklı geliştirilen özel yapay zekâ asistan platformu.',
       en: 'A dedicated AI assistant platform designed for instant access, a fluid interface, and everyday productivity.',
     },
-    image: '/src/assets/images/project_burakai_ultra_1798364395977.jpg',
+    image: '/src/assets/images/project_burakai_white_1798829917808.jpg',
     imageAlt: {
-      tr: 'BurakAI Pro Ultra koyu cam optik mercekler ve mavi-mor ışık kırılması görseli',
-      en: 'BurakAI Pro Ultra layered dark optical glass lenses emitting cobalt blue and violet light',
+      tr: 'BurakAI Pro Ultra beyaz stüdyo temalı kristal cam optik mercekler ve mavi-mor ışık kırılması görseli',
+      en: 'BurakAI Pro Ultra minimalist white-themed crystal optical glass lenses refracting cobalt blue and lavender light',
     },
-    fallbackGradient: 'from-blue-950/80 via-slate-950 to-violet-950/70',
+    fallbackGradient: 'from-white via-slate-100 to-blue-100',
     primaryUrl: SOCIAL_LINKS.burakai,
     primaryCta: {
       tr: "BurakAI'yi Başlat",
@@ -500,11 +500,11 @@ export const PROJECTS: ProjectItem[] = [
     },
     notes: {
       tr: [
-        'Hem masaüstü hem mobil tarayıcılardan burakai.vercel.app üzerinden doğrudan açılır.',
+        'Hem masaüstü hem mobil tarayıcılardan burakai.pages.dev üzerinden doğrudan açılır.',
         'Hız ve arayüz akıcılığı odaklı olarak düzenli iyileştirmeler alır.',
       ],
       en: [
-        'Accessible directly from desktop and mobile browsers at burakai.vercel.app.',
+        'Accessible directly from desktop and mobile browsers at burakai.pages.dev.',
         'Receives ongoing refinements focused on response speed and interface fluidity.',
       ],
     },

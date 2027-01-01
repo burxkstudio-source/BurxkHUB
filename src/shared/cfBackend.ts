@@ -133,9 +133,38 @@ function normalizeEdgeStore(parsed: Partial<EdgeStore> | null | undefined): Edge
   const fallback = buildDefaultEdgeStore();
   if (!parsed || typeof parsed !== 'object') return fallback;
 
+  const projects = (Array.isArray(parsed.projects) ? parsed.projects : fallback.projects).map((p) => {
+    if (p.id !== 'burakai-pro-ultra') return p;
+    const isOldUrl = !p.primaryUrl || p.primaryUrl.includes('burakai.vercel.app');
+    const isOldImg = !p.image || p.image.includes('project_burakai_ultra_1798364395977');
+    return {
+      ...p,
+      primaryUrl: isOldUrl ? 'https://burakai.pages.dev' : p.primaryUrl,
+      image: isOldImg ? '/src/assets/images/project_burakai_white_1798829917808.jpg' : p.image,
+      imageAlt: isOldImg
+        ? {
+            tr: 'BurakAI Pro Ultra beyaz stüdyo temalı kristal cam optik mercekler ve mavi-mor ışık kırılması görseli',
+            en: 'BurakAI Pro Ultra minimalist white-themed crystal optical glass lenses refracting cobalt blue and lavender light',
+          }
+        : p.imageAlt,
+      fallbackGradient: isOldImg ? 'from-white via-slate-100 to-blue-100' : p.fallbackGradient,
+      notes: {
+        tr: p.notes.tr.map((n) => n.replaceAll('burakai.vercel.app', 'burakai.pages.dev')),
+        en: p.notes.en.map((n) => n.replaceAll('burakai.vercel.app', 'burakai.pages.dev')),
+      },
+    };
+  });
+
+  const changelog = (Array.isArray(parsed.changelog) ? parsed.changelog : fallback.changelog).map((c) => {
+    if (c.projectUrl && c.projectUrl.includes('burakai.vercel.app')) {
+      return { ...c, projectUrl: 'https://burakai.pages.dev' };
+    }
+    return c;
+  });
+
   return {
-    projects: Array.isArray(parsed.projects) ? parsed.projects : fallback.projects,
-    changelog: Array.isArray(parsed.changelog) ? parsed.changelog : fallback.changelog,
+    projects,
+    changelog,
     roadmap: Array.isArray(parsed.roadmap) ? parsed.roadmap : fallback.roadmap,
     assistant:
       parsed.assistant && typeof parsed.assistant === 'object'
